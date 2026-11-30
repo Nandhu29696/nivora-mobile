@@ -28,6 +28,7 @@ export const usePushStatus = create<{ status: PushStatus | null }>(() => ({ stat
  */
 export async function registerForPush(): Promise<PushStatus> {
   try {
+    if (Platform.OS === 'web') return { registered: false, reason: 'Push alerts work in the phone app' };
     if (!Device.isDevice) return { registered: false, reason: 'Push needs a real phone' };
 
     if (Platform.OS === 'android') {

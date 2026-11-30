@@ -1,0 +1,114 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+
+import { TextField } from '@/components/fields';
+import { Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
+import { errorMessage } from '@/core/api';
+import { useCreateRule, useDeleteRule, useParseRule, useRules, useUpdateRule, type Rule, type RuleKind } from '@/core/queries';
+import { AGENTS, colors } from '@/core/theme';
+
+const EXAMPLES = [
+  'Every Friday at 17:00 remind me to plan the weekend',
+  'Tell me if rain is forecast on Mondays and Wednesdays',
+  'Tell me when email from my landlord arrives',
+];
+const KIND_AGENT: Record<RuleKind, keyof typeof AGENTS> = { reminder: 'task', weather: 'weather', email: 'email' };
+
+function RuleRow({ rule, last }: { rule: Rule; last: boolean }) {
+  const update = useUpdateRule();
+  const remove = useDeleteRule();
+  const agent = AGENTS[KIND_AGENT[rule.kind]];
+  const confirmDelete = () =>
+    Alert.alert('Delete this rule?', rule.summary, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => remove.mutate(rule.id) },
+    ]);
+  return (
+    <Row last={last}>
+      <Ionicons name={agent.icon} size={20} color={rule.enabled ? agent.color : colors.muted} />
+      <Text style={[text.body, { flex: 1 }, !rule.enabled && { color: colors.muted }]}>{rule.summary}</Text>
+      <Switch accessibilityLabel={`Rule on: ${rule.summary}`} value={rule.enabled} trackColor={{ true: colors.accent }}
+        onValueChange={(v) => update.mutate({ id: rule.id, enabled: v })} />
+      <Pressable accessibilityRole="button" accessibilityLabel={`Delete rule: ${rule.summary}`} onPress={confirmDelete}
+        style={styles.iconBtn}>
+        <Ionicons name="trash-outline" size={20} color={colors.muted} />
+      </Pressable>
+    </Row>
+  );
+}
+
+export default function Rules() {
+  const rules = useRules();
+  const parse = useParseRule();
+  const create = useCreateRule();
+  const [textValue, setTextValue] = useState('');
+  const draft = parse.data;
+
+  const understand = () => {
+    if (textValue.trim().length < 3) return;
+    create.reset();
+    parse.mutate(textValue.trim());
+  };
+  const save = () => {
+    if (!draft) return;
+    create.mutate(draft, { onSuccess: () => { parse.reset(); setTextValue(''); } });
+  };
+
+  return (
+    <Screen title="Standing rules" back subtitle="Things Nivora keeps an eye on for you">
+      <Card style={{ padding: 14, gap: 10 }}>
+        <Text style={text.strong}>New rule</Text>
+        <TextField label="Describe the rule" value={textValue} onChangeText={(v) => { setTextValue(v); parse.reset(); }}
+          onSubmitEditing={understand} returnKeyType="done" multiline style={{ minHeight: 70, paddingTop: 12, textAlignVertical: 'top' }}
+          maxLength={300} />
+        {!draft && (
+          <View style={{ gap: 6 }}>
+            {EXAMPLES.map((e) => (
+              <Pressable key={e} accessibilityRole="button" onPress={() => { setTextValue(e); parse.reset(); }} style={styles.example}>
+                <Ionicons name="add-circle-outline" size={16} color={colors.accentDark} />
+                <Text style={styles.exampleText}>{e}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+        {draft ? (
+          <View style={styles.draft}>
+            <Text style={text.muted}>Nivora understood:</Text>
+            <Text style={text.strong}>{draft.summary}</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button label={create.isPending ? 'Saving…' : 'Save rule'} disabled={create.isPending} onPress={save} />
+              <Button label="Change" variant="secondary" onPress={() => parse.reset()} />
+            </View>
+          </View>
+        ) : (
+          <View style={{ flexDirection: 'row' }}>
+            <Button label={parse.isPending ? 'Reading…' : 'Check'} disabled={parse.isPending || textValue.trim().length < 3} onPress={understand} />
+          </View>
+        )}
+        {parse.isError && <Text style={styles.error} accessibilityRole="alert">{errorMessage(parse.error)}</Text>}
+        {create.isError && <Text style={styles.error} accessibilityRole="alert">{errorMessage(create.error)}</Text>}
+      </Card>
+
+      <SectionTitle>Your rules</SectionTitle>
+      {rules.isLoading ? (
+        <ActivityIndicator color={colors.accent} />
+      ) : rules.data?.length ? (
+        <Card>{rules.data.map((r, i) => <RuleRow key={r.id} rule={r} last={i === rules.data.length - 1} />)}</Card>
+      ) : (
+        <Text style={text.muted}>No rules yet.</Text>
+      )}
+      <Text style={text.muted}>
+        Rules only send you alerts. They never send, buy, change or delete anything. Weather rules check the evening before; email rules need Gmail connected.
+      </Text>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
+  example: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
+  exampleText: { color: colors.accentDark, fontSize: 13, flex: 1 },
+  draft: { gap: 8, padding: 12, borderRadius: 12, backgroundColor: colors.accentSoft },
+  error: { color: colors.danger, fontSize: 13 },
+});

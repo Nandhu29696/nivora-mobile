@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Card, Row, Screen, SectionTitle, go, text } from '@/components/ui';
 import { useAuth } from '@/core/auth-store';
-import { formatTime, tripWhen, useAgenda, useApprovals, useEmailOverview, useForecast, useNewsFeed, usePlaces, useTaskSummary, useTrips } from '@/core/queries';
+import { formatTime, tripWhen, useAgenda, useApprovals, useBrief, useEmailOverview, useForecast, useNewsFeed, usePlaces, useTaskSummary, useTrips } from '@/core/queries';
 import { weatherIcon } from '@/core/weather-icons';
 import { AGENTS, colors, type AgentKey } from '@/core/theme';
 
@@ -20,6 +20,7 @@ export default function Today() {
   const email = useEmailOverview();
   const newsFeed = useNewsFeed(null);
   const trips = useTrips();
+  const brief = useBrief();
   const nextTrip = trips.data?.find((t) => t.state !== 'past');
   const s = summary.data;
   const stories = newsFeed.data ?? [];
@@ -60,6 +61,18 @@ export default function Today() {
         </Pressable>
       }
     >
+      {brief.data && (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Morning brief: ${brief.data.headline}`}
+          onPress={go('/brief')} style={styles.brief}>
+          <Ionicons name="sunny-outline" size={22} color={colors.accentDark} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.briefSmall}>Morning brief</Text>
+            <Text style={styles.briefBig}>{brief.data.headline}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.accentDark} />
+        </Pressable>
+      )}
+
       <Pressable accessibilityRole="button" onPress={go('/weather')} style={styles.weather}>
         <Ionicons name={fc ? weatherIcon(fc.current.weather_code) : 'partly-sunny-outline'} size={40} color="#fff" />
         <View style={{ flex: 1 }}>
@@ -134,6 +147,9 @@ export default function Today() {
 }
 
 const styles = StyleSheet.create({
+  brief: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, backgroundColor: colors.accentSoft },
+  briefSmall: { fontSize: 12, fontWeight: '700', color: colors.accentDark, textTransform: 'uppercase', letterSpacing: 0.6 },
+  briefBig: { fontSize: 15, fontWeight: '600', color: colors.fg, lineHeight: 20 },
   bell: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   weather: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 16, backgroundColor: '#2a5a80' },
   wSmall: { color: '#dbe7f1', fontSize: 13 },

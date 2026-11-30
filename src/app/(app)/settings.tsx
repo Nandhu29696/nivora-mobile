@@ -163,6 +163,20 @@ export default function Settings() {
         integrations.data?.map((i) => <ServiceConnection key={i.service} item={i} />)
       )}
 
+      <SectionTitle>Assistant</SectionTitle>
+      <Card>
+        <Row onPress={go('/brief')}>
+          <Ionicons name="sunny-outline" size={20} color={colors.fg} />
+          <Text style={[text.strong, { flex: 1 }]}>Morning brief</Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        </Row>
+        <Row last onPress={go('/rules')}>
+          <Ionicons name="repeat-outline" size={20} color={colors.fg} />
+          <Text style={[text.strong, { flex: 1 }]}>Standing rules</Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        </Row>
+      </Card>
+
       <SectionTitle>Alerts</SectionTitle>
       <Card>
         <Row last onPress={go('/alerts')}>

@@ -625,3 +625,78 @@ export function useDeleteAccount() {
     mutationFn: (body: { confirm_email: string; password?: string }) => api.post('/api/v1/me/delete', body),
   });
 }
+
+// ---------- Morning brief and standing rules ----------
+
+export type BriefSection = { key: string; agent: string; title: string; lines: string[] };
+export type Brief = { date: string; headline: string; sections: BriefSection[]; sent: boolean };
+export type BriefSettings = { brief_enabled: boolean; brief_time: string; brief_sections: string[] };
+
+export type RuleKind = 'reminder' | 'weather' | 'email';
+export type Rule = {
+  id: string; kind: RuleKind; label: string; summary: string;
+  params: Record<string, unknown>; enabled: boolean; created_at: string;
+};
+export type RuleDraft = { kind: RuleKind; params: Record<string, unknown>; summary: string };
+
+export const useBrief = () => useQuery({ queryKey: ['brief'], queryFn: () => get<Brief>('/api/v1/assistant/brief') });
+
+export const useBriefSettings = () =>
+  useQuery({ queryKey: ['brief', 'settings'], queryFn: () => get<BriefSettings>('/api/v1/assistant/brief/settings') });
+
+export function useUpdateBriefSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (changes: Partial<BriefSettings>) =>
+      api.put<BriefSettings>('/api/v1/assistant/brief/settings', changes).then((r) => r.data),
+    onSuccess: (data) => {
+      qc.setQueryData(['brief', 'settings'], data);
+      qc.invalidateQueries({ queryKey: ['brief'], exact: true });
+    },
+  });
+}
+
+export function useSendBriefNow() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<Brief>('/api/v1/assistant/brief/now').then((r) => r.data),
+    onSuccess: (data) => {
+      qc.setQueryData(['brief'], data);
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
+}
+
+export const useRules = () => useQuery({ queryKey: ['rules'], queryFn: () => get<Rule[]>('/api/v1/assistant/rules') });
+
+export function useParseRule() {
+  return useMutation({
+    mutationFn: (text: string) => api.post<RuleDraft>('/api/v1/assistant/rules/parse', { text }).then((r) => r.data),
+  });
+}
+
+export function useCreateRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (draft: RuleDraft) =>
+      api.post<Rule>('/api/v1/assistant/rules', { kind: draft.kind, params: draft.params }).then((r) => r.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['rules'] }),
+  });
+}
+
+export function useUpdateRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...changes }: { id: string; enabled?: boolean }) =>
+      api.patch<Rule>(`/api/v1/assistant/rules/${id}`, changes).then((r) => r.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['rules'] }),
+  });
+}
+
+export function useDeleteRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/api/v1/assistant/rules/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['rules'] }),
+  });
+}

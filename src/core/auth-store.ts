@@ -1,9 +1,9 @@
 import { isAxiosError } from 'axios';
-import * as SecureStore from 'expo-secure-store';
 import { create } from 'zustand';
 
 import { api, errorMessage, setTokenHooks } from './api';
 import { getGoogleIdToken, googleSignOut } from './google';
+import { deleteToken, getToken, setToken } from './token-storage';
 
 const REFRESH_KEY = 'nivora.refresh_token';
 
@@ -20,7 +20,7 @@ type TokenPair = { access_token: string; refresh_token: string; expires_in: numb
 type AuthState = {
   status: 'loading' | 'signedOut' | 'signedIn';
   user: User | null;
-  /** Kept in memory only. The refresh token lives in the Keystore / Keychain. */
+  /** Kept in memory only. The refresh token lives in the Keystore / Keychain (localStorage on web). */
   accessToken: string | null;
   busy: boolean;
   error: string | null;
@@ -41,19 +41,19 @@ let refreshing: Promise<string | null> | null = null;
 
 export const useAuth = create<AuthState>((set, get) => {
   async function accept(pair: TokenPair) {
-    await SecureStore.setItemAsync(REFRESH_KEY, pair.refresh_token);
+    await setToken(REFRESH_KEY, pair.refresh_token);
     set({ status: 'signedIn', user: pair.user, accessToken: pair.access_token, error: null });
   }
 
   async function clear() {
-    await SecureStore.deleteItemAsync(REFRESH_KEY);
+    await deleteToken(REFRESH_KEY);
     set({ status: 'signedOut', user: null, accessToken: null });
   }
 
   // One refresh at a time, shared by every request that hit a 401.
   function refresh(): Promise<string | null> {
     refreshing ??= (async () => {
-      const stored = await SecureStore.getItemAsync(REFRESH_KEY);
+      const stored = await getToken(REFRESH_KEY);
       if (!stored) return null;
       try {
         const { data } = await api.post<TokenPair>('/api/v1/auth/refresh', { refresh_token: stored });
