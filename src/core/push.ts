@@ -40,7 +40,7 @@ export async function registerForPush(): Promise<PushStatus> {
 
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
-    if (status !== 'granted') return { registered: false, reason: 'Notifications are turned off for Nivora' };
+    if (status !== 'granted') return { registered: false, reason: 'Notifications are turned off for Personal AI Agent' };
 
     const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
     if (!projectId) return { registered: false, reason: 'Run `npx eas-cli init` to add an EAS project ID' };

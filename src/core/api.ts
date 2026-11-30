@@ -43,7 +43,7 @@ api.interceptors.response.use(
 
 export function errorMessage(error: unknown): string {
   if (isAxiosError(error)) {
-    if (!error.response) return `Can't reach the Nivora server at ${API_BASE_URL}.`;
+    if (!error.response) return `Can't reach the Personal AI Agent server at ${API_BASE_URL}.`;
     const detail = (error.response.data as { detail?: unknown } | undefined)?.detail;
     if (typeof detail === 'string') return detail;
     if (Array.isArray(detail) && typeof detail[0]?.msg === 'string') {

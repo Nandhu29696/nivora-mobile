@@ -12,7 +12,7 @@ const WHAT_GOES = [
   'Your tasks, reminders and approvals',
   'Alerts, alert settings and your WhatsApp number',
   'Saved places, trips and news preferences',
-  'Email summaries Nivora stored (your Gmail itself is untouched)',
+  'Email summaries Personal AI Agent stored (your Gmail itself is untouched)',
   'Google Calendar and Gmail access, which is revoked at Google',
 ];
 
@@ -37,7 +37,7 @@ export default function DeleteAccount() {
   return (
     <Screen title="Delete account" back>
       <Card style={{ padding: 14, gap: 8 }}>
-        <Text style={text.strong}>This permanently deletes your Nivora account</Text>
+        <Text style={text.strong}>This permanently deletes your Personal AI Agent account</Text>
         <Text style={text.body}>Everything below is removed straight away and can’t be recovered:</Text>
         {WHAT_GOES.map((w) => <Text key={w} style={text.body}>• {w}</Text>)}
         <Text style={text.muted}>Want a copy first? Go back and choose “Email me a copy of my data”.</Text>

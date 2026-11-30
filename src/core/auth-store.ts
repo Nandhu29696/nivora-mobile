@@ -5,7 +5,7 @@ import { api, errorMessage, setTokenHooks } from './api';
 import { getGoogleIdToken, googleSignOut } from './google';
 import { deleteToken, getToken, setToken } from './token-storage';
 
-const REFRESH_KEY = 'nivora.refresh_token';
+const REFRESH_KEY = 'personal-ai-agent.refresh_token';
 
 export type User = {
   id: string;

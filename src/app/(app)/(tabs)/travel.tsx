@@ -91,7 +91,7 @@ export default function Travel() {
         <Card style={{ padding: 16, gap: 10 }}>
           <Text style={text.strong}>Plan your next trip</Text>
           <Text style={text.body}>
-            Nivora estimates a budget, drafts a day-by-day plan, checks the forecast and can add a packing list to your tasks.
+            Personal AI Agent estimates a budget, drafts a day-by-day plan, checks the forecast and can add a packing list to your tasks.
           </Text>
           <Button label="Plan a trip" icon="airplane-outline" color={GREEN} onPress={() => router.push('/trip/new')} />
         </Card>
@@ -119,7 +119,7 @@ export default function Travel() {
       )}
 
       <Text style={[text.muted, { textAlign: 'center' }]}>
-        Nivora plans and compares. Booking and payment happen on the provider’s site.
+        Personal AI Agent plans and compares. Booking and payment happen on the provider’s site.
       </Text>
     </Screen>
   );

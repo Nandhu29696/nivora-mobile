@@ -41,6 +41,6 @@ export async function googleSignOut(): Promise<void> {
   try {
     await load()?.GoogleSignin.signOut();
   } catch {
-    // Signing out of Google is best effort; the Nivora session is already revoked.
+    // Signing out of Google is best effort; the Personal AI Agent session is already revoked.
   }
 }

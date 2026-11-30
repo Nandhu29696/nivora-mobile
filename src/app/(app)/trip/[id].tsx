@@ -37,7 +37,7 @@ function shareText(t: TripDetail): string {
     ]),
     '',
     `Rough budget: ${b.symbol}${b.total_low.toLocaleString()}–${b.symbol}${b.total_high.toLocaleString()}`,
-    'Planned with Nivora',
+    'Planned with Personal AI Agent',
   ];
   return lines.join('\n');
 }
@@ -210,7 +210,7 @@ export default function Trip() {
       </Card>
       <View style={styles.between}>
         <Text style={[text.muted, { flex: 1 }]}>
-          {t.itinerary_generated_by === 'llm' ? 'Drafted by Nivora’s model. Check opening times.' : 'A simple plan from your interests.'}
+          {t.itinerary_generated_by === 'llm' ? 'Drafted by Personal AI Agent’s model. Check opening times.' : 'A simple plan from your interests.'}
         </Text>
         <Pressable accessibilityRole="button" disabled={replan.isPending} onPress={() => replan.mutate()} hitSlop={8}>
           {replan.isPending ? <ActivityIndicator color={GREEN} /> : <Text style={styles.link}>Plan again</Text>}
@@ -230,7 +230,7 @@ export default function Trip() {
         ))}
       </Card>
       <Text style={text.muted}>
-        These open a search with your dates. Nivora never books or pays; mark bookings above when you’ve made them.
+        These open a search with your dates. Personal AI Agent never books or pays; mark bookings above when you’ve made them.
         {!t.home && ' Add a home place in Weather to estimate the cost of getting there.'}
       </Text>
 

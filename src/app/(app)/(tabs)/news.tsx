@@ -138,7 +138,7 @@ export default function News() {
       ) : !stories.length ? (
         <Card style={{ padding: 16, gap: 8 }}>
           <Text style={text.strong}>No stories yet</Text>
-          <Text style={text.body}>Nivora checks the news every 30 minutes. Tap refresh to check now.</Text>
+          <Text style={text.body}>Personal AI Agent checks the news every 30 minutes. Tap refresh to check now.</Text>
         </Card>
       ) : (
         <>
@@ -149,7 +149,7 @@ export default function News() {
       )}
 
       <Text style={text.muted}>
-        Nivora summarises each story from the linked sources and merges duplicate reports. Tap a source to read the original.
+        Personal AI Agent summarises each story from the linked sources and merges duplicate reports. Tap a source to read the original.
       </Text>
     </Screen>
   );

@@ -20,13 +20,13 @@ const STATUS: Record<Integration['status'], { label: string; color: string; bg: 
 const META: Record<Integration['service'], { title: string; icon: IconName; active: string; idle: string }> = {
   calendar: {
     title: 'Google Calendar', icon: 'calendar-outline',
-    active: "Today's events appear in your schedule. Nivora only reads events and never changes your calendar.",
-    idle: 'See your calendar events next to your tasks. Read-only: Nivora never changes your calendar.',
+    active: "Today's events appear in your schedule. Personal AI Agent only reads events and never changes your calendar.",
+    idle: 'See your calendar events next to your tasks. Read-only: Personal AI Agent never changes your calendar.',
   },
   gmail: {
     title: 'Gmail', icon: 'mail-outline',
-    active: 'Nivora sorts and summarises your email and drafts replies. Drafts are saved only when you approve. It never sends.',
-    idle: 'Sort, summarise and draft replies to your email. Nivora never sends email.',
+    active: 'Personal AI Agent sorts and summarises your email and drafts replies. Drafts are saved only when you approve. It never sends.',
+    idle: 'Sort, summarise and draft replies to your email. Personal AI Agent never sends email.',
   },
 };
 
@@ -111,7 +111,7 @@ function AccountSection() {
           <View style={{ flex: 1 }}>
             <Text style={text.strong}>Email me a copy of my data</Text>
             <Text style={text.muted}>
-              {exportData.isSuccess ? `Sent to ${exportData.data.sent_to}` : 'A JSON file of everything Nivora stores about you'}
+              {exportData.isSuccess ? `Sent to ${exportData.data.sent_to}` : 'A JSON file of everything Personal AI Agent stores about you'}
             </Text>
           </View>
           {exportData.isPending && <ActivityIndicator color={colors.accent} />}

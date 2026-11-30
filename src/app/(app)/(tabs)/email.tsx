@@ -48,7 +48,7 @@ function ConnectGmail({ reconnect }: { reconnect: boolean }) {
       <Ionicons name="mail-outline" size={28} color={PURPLE} />
       <Text style={text.strong}>{reconnect ? 'Reconnect Gmail' : 'Connect Gmail'}</Text>
       <Text style={text.body}>
-        Nivora reads your last 14 days of email, sorts it, summarises threads and drafts replies.
+        Personal AI Agent reads your last 14 days of email, sorts it, summarises threads and drafts replies.
         It saves drafts only when you approve, and it never sends email.
       </Text>
       {message && <Text style={text.muted}>{message}</Text>}
@@ -195,7 +195,7 @@ export default function Email() {
               })}
             </Card>
           )}
-          <Text style={[text.muted, { textAlign: 'center' }]}>Nivora reads and drafts. It never sends email.</Text>
+          <Text style={[text.muted, { textAlign: 'center' }]}>Personal AI Agent reads and drafts. It never sends email.</Text>
         </>
       )}
     </Screen>

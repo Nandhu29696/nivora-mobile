@@ -56,7 +56,7 @@ export default function Rules() {
   };
 
   return (
-    <Screen title="Standing rules" back subtitle="Things Nivora keeps an eye on for you">
+    <Screen title="Standing rules" back subtitle="Things Personal AI Agent keeps an eye on for you">
       <Card style={{ padding: 14, gap: 10 }}>
         <Text style={text.strong}>New rule</Text>
         <TextField label="Describe the rule" value={textValue} onChangeText={(v) => { setTextValue(v); parse.reset(); }}
@@ -74,7 +74,7 @@ export default function Rules() {
         )}
         {draft ? (
           <View style={styles.draft}>
-            <Text style={text.muted}>Nivora understood:</Text>
+            <Text style={text.muted}>Personal AI Agent understood:</Text>
             <Text style={text.strong}>{draft.summary}</Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button label={create.isPending ? 'Saving…' : 'Save rule'} disabled={create.isPending} onPress={save} />

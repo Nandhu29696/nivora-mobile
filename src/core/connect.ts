@@ -9,9 +9,9 @@ export type ConnectOutcome = { ok: boolean; message: string };
 const NAMES: Record<Integration['service'], string> = { calendar: 'Google Calendar', gmail: 'Gmail' };
 
 const REASONS: Record<string, string> = {
-  permission_not_granted: 'Nivora needs every permission on that screen. Try again and leave the boxes ticked.',
+  permission_not_granted: 'Personal AI Agent needs every permission on that screen. Try again and leave the boxes ticked.',
   exchange_failed: "Google didn't accept the sign-in. Try again.",
-  no_refresh_token: "Google didn't give lasting access. Remove Nivora at myaccount.google.com/permissions and try again.",
+  no_refresh_token: "Google didn't give lasting access. Remove Personal AI Agent at myaccount.google.com/permissions and try again.",
 };
 
 /**

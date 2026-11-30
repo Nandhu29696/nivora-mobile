@@ -48,7 +48,7 @@ export default function Login() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.brand}>
-            <View style={styles.logo}><Text style={styles.logoLetter}>N</Text></View>
+            <View style={styles.logo}><Text style={styles.logoLetter}>P</Text></View>
             <View style={styles.icons}>
               {AGENT_ORDER.map((key) => (
                 <View key={key} style={[styles.agentDot, { backgroundColor: AGENTS[key].soft }]}>

@@ -1,12 +1,12 @@
-# Nivora AI: mobile app
+# Personal AI Agent: mobile app
 
-The phone app for Nivora, a personal assistant with six agents: Task, Notification, Weather, Email, News and Travel. It uses React Native with Expo, TypeScript and Expo Router.
+The phone app for Personal AI Agent, a personal assistant with six agents: Task, Notification, Weather, Email, News and Travel. It uses React Native with Expo, TypeScript and Expo Router.
 
-The API, agents and setup guides (Google, Gmail, WhatsApp) live in [nivora-backend](https://github.com/Nandhu29696/nivora-backend). Keep both repositories side by side:
+The API, agents and setup guides (Google, Gmail, WhatsApp) live in [personal-ai-agent-backend](https://github.com/Nandhu29696/personal-ai-agent-backend). Keep both repositories side by side:
 
 ```text
-Nivora AI/
-├── backend/    nivora-backend
+Personal AI Agent/
+├── backend/    personal-ai-agent-backend
 └── mobile/     this repository
 ```
 
@@ -86,4 +86,4 @@ npx eas-cli@latest build --profile preview --platform android      # installable
 npx eas-cli@latest build --profile production --platform android   # app bundle for Google Play
 ```
 
-Replace the placeholder API URLs in `eas.json` (`*.nivora.example`) first, and set `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` as an EAS environment variable. The full launch checklist is in the backend repository (`docs/launch-checklist.md`).
+Replace the placeholder API URLs in `eas.json` (`*.personal-ai-agent.example`) first, and set `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` as an EAS environment variable. The full launch checklist is in the backend repository (`docs/launch-checklist.md`).

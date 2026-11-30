@@ -1,21 +1,21 @@
 {
   "expo": {
-    "name": "Nivora",
-    "slug": "nivora",
-    "scheme": "nivora",
+    "name": "Personal AI Agent",
+    "slug": "personal-ai-agent",
+    "scheme": "personalaiagent",
     "version": "0.5.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.nivora.app",
+      "bundleIdentifier": "com.personalaiagent.app",
       "config": {
         "usesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.nivora.app",
+      "package": "com.personalaiagent.app",
       "adaptiveIcon": {
         "backgroundColor": "#0E7A6C",
         "foregroundImage": "./assets/android-icon-foreground.png",

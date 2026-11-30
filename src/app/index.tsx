@@ -23,9 +23,9 @@ export default function Splash() {
     <View style={styles.root}>
       <View style={styles.center}>
         <View style={styles.logo}>
-          <Text style={styles.logoLetter}>N</Text>
+          <Text style={styles.logoLetter}>P</Text>
         </View>
-        <Text style={styles.name}>Nivora</Text>
+        <Text style={styles.name}>Personal AI Agent</Text>
         <Text style={styles.tagline}>Your personal AI command center</Text>
       </View>
       <View style={styles.bottom}>

@@ -105,7 +105,7 @@ export default function Weather() {
         !adding && (
           <Card style={{ padding: 16, gap: 10, alignItems: 'flex-start' }}>
             <Text style={text.strong}>No places yet</Text>
-            <Text style={text.body}>Add your home or work and Nivora warns you about heavy rain, strong wind, snow and ice there.</Text>
+            <Text style={text.body}>Add your home or work and Personal AI Agent warns you about heavy rain, strong wind, snow and ice there.</Text>
             <View style={{ flexDirection: 'row', alignSelf: 'stretch' }}><Button label="Add a place" icon="add" onPress={() => setAdding(true)} /></View>
           </Card>
         )

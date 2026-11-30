@@ -189,7 +189,7 @@ export default function NewTrip() {
       <Button label={create.isPending ? 'Planning…' : 'Plan this trip'} icon="airplane-outline" color={GREEN}
         disabled={!canCreate} onPress={submit} />
       <Text style={[text.muted, { textAlign: 'center' }]}>
-        Nivora drafts a plan and a budget estimate. Nothing is booked.
+        Personal AI Agent drafts a plan and a budget estimate. Nothing is booked.
       </Text>
     </Screen>
   );

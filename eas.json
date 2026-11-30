@@ -13,12 +13,12 @@
     "preview": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_BASE_URL": "https://api-staging.nivora.example" }
+      "env": { "EXPO_PUBLIC_API_BASE_URL": "https://api-staging.personal-ai-agent.example" }
     },
     "production": {
       "autoIncrement": true,
       "android": { "buildType": "app-bundle" },
-      "env": { "EXPO_PUBLIC_API_BASE_URL": "https://api.nivora.example" }
+      "env": { "EXPO_PUBLIC_API_BASE_URL": "https://api.personal-ai-agent.example" }
     }
   },
   "submit": {
