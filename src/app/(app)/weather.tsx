@@ -1,0 +1,234 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+
+import { Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
+import { errorMessage } from '@/core/api';
+import {
+  searchPlaces,
+  useAddPlace,
+  useDeletePlace,
+  useForecast,
+  usePlaces,
+  useUpdatePlace,
+  type PlaceSearchResult,
+} from '@/core/queries';
+import { AGENTS, colors } from '@/core/theme';
+import { weatherIcon } from '@/core/weather-icons';
+
+const BLUE = AGENTS.weather.color;
+
+
+function AddPlace({ onDone }: { onDone: () => void }) {
+  const [query, setQuery] = useState('');
+  const [label, setLabel] = useState('Home');
+  const [results, setResults] = useState<PlaceSearchResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const add = useAddPlace();
+
+  const search = async () => {
+    if (query.trim().length < 2) return;
+    setSearching(true);
+    setError(null);
+    try {
+      setResults(await searchPlaces(query.trim()));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  return (
+    <Card style={{ padding: 14, gap: 10 }}>
+      <Text style={text.strong}>Add a place</Text>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {['Home', 'Work', 'Trip'].map((l) => (
+          <Pressable key={l} accessibilityRole="button" accessibilityState={{ selected: label === l }} onPress={() => setLabel(l)}
+            style={[styles.chip, label === l && { backgroundColor: colors.fg, borderColor: colors.fg }]}>
+            <Text style={[styles.chipText, label === l && { color: '#fff' }]}>{l}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <TextInput value={query} onChangeText={setQuery} onSubmitEditing={search} placeholder="Town or city"
+          placeholderTextColor={colors.muted} returnKeyType="search" style={styles.input} accessibilityLabel="Search for a place" />
+        <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={search} style={styles.searchBtn}>
+          {searching ? <ActivityIndicator color="#fff" /> : <Ionicons name="search" size={20} color="#fff" />}
+        </Pressable>
+      </View>
+      {error && <Text style={styles.error}>{error}</Text>}
+      {results.map((r) => (
+        <Pressable key={`${r.latitude},${r.longitude}`} accessibilityRole="button" disabled={add.isPending}
+          onPress={() => add.mutate({ ...r, label }, { onSuccess: onDone })} style={styles.result}>
+          <Ionicons name="location-outline" size={18} color={BLUE} />
+          <Text style={[text.body, { flex: 1 }]}>{r.name}</Text>
+          <Text style={[text.muted, { color: BLUE, fontWeight: '600' }]}>Add</Text>
+        </Pressable>
+      ))}
+      {add.isError && <Text style={styles.error}>{errorMessage(add.error)}</Text>}
+      <Button label="Cancel" variant="secondary" onPress={onDone} />
+    </Card>
+  );
+}
+
+export default function Weather() {
+  const places = usePlaces();
+  const [chosen, setSelected] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const update = useUpdatePlace();
+  const remove = useDeletePlace();
+
+  const list = places.data ?? [];
+  // Fall back to the first (primary) place when nothing valid is selected.
+  const selected = list.some((p) => p.id === chosen) ? chosen : (list[0]?.id ?? null);
+  const place = list.find((p) => p.id === selected);
+  const fc = useForecast(place?.id, !!place);
+
+  const temps = fc.data?.daily ?? [];
+  const lo = Math.min(...temps.map((d) => d.temp_min));
+  const span = Math.max(1, Math.max(...temps.map((d) => d.temp_max)) - lo);
+
+  return (
+    <Screen back title="Weather" subtitle="Weather Agent"
+      right={!adding && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Add a place" onPress={() => setAdding(true)} style={styles.iconBtn}>
+          <Ionicons name="add" size={24} color={colors.fg} />
+        </Pressable>
+      )}>
+      {adding && <AddPlace onDone={() => setAdding(false)} />}
+
+      {places.isLoading ? (
+        <ActivityIndicator color={BLUE} />
+      ) : !list.length ? (
+        !adding && (
+          <Card style={{ padding: 16, gap: 10, alignItems: 'flex-start' }}>
+            <Text style={text.strong}>No places yet</Text>
+            <Text style={text.body}>Add your home or work and Nivora warns you about heavy rain, strong wind, snow and ice there.</Text>
+            <View style={{ flexDirection: 'row', alignSelf: 'stretch' }}><Button label="Add a place" icon="add" onPress={() => setAdding(true)} /></View>
+          </Card>
+        )
+      ) : (
+        <>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {list.map((p) => {
+              const active = p.id === selected;
+              return (
+                <Pressable key={p.id} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => setSelected(p.id)}
+                  style={[styles.chip, active && { backgroundColor: BLUE, borderColor: BLUE }]}>
+                  <Text style={[styles.chipText, active && { color: '#fff' }]}>{p.label} · {p.name.split(',')[0]}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          {fc.isLoading ? (
+            <ActivityIndicator color={BLUE} />
+          ) : fc.isError ? (
+            <Text style={styles.error}>{errorMessage(fc.error)}</Text>
+          ) : fc.data && (
+            <>
+              <View style={styles.now}>
+                <View style={{ gap: 2, flex: 1 }}>
+                  <Text style={styles.temp}>{Math.round(fc.data.current.temperature)}°</Text>
+                  <Text style={text.strong}>{fc.data.current.summary}</Text>
+                  <Text style={text.muted}>
+                    Feels like {Math.round(fc.data.current.feels_like)}° · wind {Math.round(fc.data.current.wind_speed)} km/h · rain {fc.data.current.rain_probability}%
+                  </Text>
+                </View>
+                <Ionicons name={weatherIcon(fc.data.current.weather_code)} size={84} color={BLUE} />
+              </View>
+
+              {fc.data.warnings.map((w) => (
+                <View key={w.kind} style={[styles.warning, w.urgent && { backgroundColor: colors.dangerSoft }]}>
+                  <Ionicons name="warning-outline" size={20} color={w.urgent ? '#8a3220' : '#5c4400'} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[text.strong, { color: w.urgent ? '#8a3220' : '#5c4400' }]}>{w.title}</Text>
+                    <Text style={[text.muted, { color: w.urgent ? '#8a3220' : '#5c4400' }]}>
+                      {place?.alerts_enabled ? 'You get an alert for this.' : 'Alerts are off for this place.'}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+
+              <Card style={styles.hourly}>
+                {fc.data.hourly.slice(0, 6).map((h, i) => (
+                  <View key={h.time} style={styles.hour}>
+                    <Text style={text.muted}>{i === 0 ? 'Now' : h.time.slice(11, 16)}</Text>
+                    <Ionicons name={weatherIcon(h.weather_code)} size={20} color={BLUE} />
+                    <Text style={text.strong}>{Math.round(h.temperature)}°</Text>
+                    <Text style={[styles.rain, { color: BLUE }]}>{h.precipitation_probability}%</Text>
+                  </View>
+                ))}
+              </Card>
+
+              <Card style={{ paddingHorizontal: 14, paddingVertical: 4 }}>
+                {fc.data.daily.map((d, i) => (
+                  <View key={d.date} style={[styles.day, i < fc.data.daily.length - 1 && styles.divider]}>
+                    <Text style={[text.strong, { width: 52 }]}>
+                      {i === 0 ? 'Today' : new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' })}
+                    </Text>
+                    <Ionicons name={weatherIcon(d.weather_code)} size={18} color={BLUE} />
+                    <Text style={[text.muted, { width: 30, textAlign: 'right' }]}>{Math.round(d.temp_min)}°</Text>
+                    <View style={styles.track}>
+                      <View style={[styles.range, { left: `${((d.temp_min - lo) / span) * 100}%`, width: `${Math.max(4, ((d.temp_max - d.temp_min) / span) * 100)}%` }]} />
+                    </View>
+                    <Text style={[text.strong, { width: 30 }]}>{Math.round(d.temp_max)}°</Text>
+                  </View>
+                ))}
+              </Card>
+            </>
+          )}
+
+          {place && (
+            <>
+              <SectionTitle>{place.label}</SectionTitle>
+              <Card>
+                <Row>
+                  <View style={{ flex: 1 }}>
+                    <Text style={text.strong}>Weather alerts</Text>
+                    <Text style={text.muted}>Heavy rain, strong wind, thunderstorms, snow and ice</Text>
+                  </View>
+                  <Switch accessibilityLabel="Weather alerts" value={place.alerts_enabled} trackColor={{ true: colors.accent }}
+                    onValueChange={(v) => update.mutate({ id: place.id, alerts_enabled: v })} />
+                </Row>
+                {!place.is_primary && (
+                  <Row onPress={() => update.mutate({ id: place.id, is_primary: true })}>
+                    <Ionicons name="star-outline" size={20} color={colors.fg} />
+                    <Text style={[text.strong, { flex: 1 }]}>Show this place on Today</Text>
+                  </Row>
+                )}
+                <Row last onPress={() => remove.mutate(place.id)}>
+                  <Ionicons name="trash-outline" size={20} color={colors.danger} />
+                  <Text style={[text.strong, { flex: 1, color: colors.danger }]}>Remove {place.label}</Text>
+                </Row>
+              </Card>
+            </>
+          )}
+        </>
+      )}
+      <Text style={[text.muted, { textAlign: 'center' }]}>Forecast data from Open-Meteo</Text>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 99, justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+  chipText: { fontSize: 13, fontWeight: '600', color: colors.fg },
+  input: { flex: 1, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14, fontSize: 15, color: colors.fg, backgroundColor: colors.bg },
+  searchBtn: { width: 46, height: 46, borderRadius: 12, backgroundColor: BLUE, alignItems: 'center', justifyContent: 'center' },
+  result: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingVertical: 6 },
+  now: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  temp: { fontSize: 64, fontWeight: '700', color: colors.fg, letterSpacing: -2 },
+  warning: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 14, backgroundColor: colors.warnSoft },
+  hourly: { flexDirection: 'row', paddingVertical: 12 },
+  hour: { flex: 1, alignItems: 'center', gap: 4 },
+  rain: { fontSize: 12, fontWeight: '600' },
+  day: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  divider: { borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
+  track: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.lineSoft },
+  range: { position: 'absolute', top: 0, bottom: 0, borderRadius: 3, backgroundColor: BLUE },
+  error: { color: colors.danger, fontSize: 13 },
+});

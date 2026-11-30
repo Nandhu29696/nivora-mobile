@@ -1,0 +1,627 @@
+/** React Query hooks for the Phase 1 API (tasks, approvals, reminders, notifications). */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { api } from './api';
+
+export type Task = {
+  id: string;
+  title: string;
+  notes: string | null;
+  due_at: string | null;
+  priority: 'high' | 'normal' | 'low';
+  status: 'open' | 'done';
+  source_agent: string;
+  completed_at: string | null;
+};
+
+export type TaskSummary = { overdue: number; today_open: number; today_done: number; upcoming: number; someday: number };
+
+export type Approval = {
+  id: string;
+  agent: string;
+  action_type: string;
+  level: 'L0' | 'L1' | 'L2' | 'L3';
+  summary: string;
+  payload: Record<string, unknown>;
+  payload_hash: string;
+  version: number;
+  status: string;
+  expires_at: string;
+  created_at: string;
+};
+
+export type Reminder = { id: string; task_id: string | null; title: string; remind_at: string; status: string };
+
+export type CalendarEvent = { id: string; title: string; start: string; end: string; all_day: boolean; location: string | null };
+
+export type CalendarStatus = 'not_configured' | 'not_connected' | 'connected' | 'needs_reauth' | 'error';
+
+export type Agenda = {
+  date: string;
+  timezone: string;
+  overdue: Task[];
+  today: Task[];
+  reminders: Reminder[];
+  calendar_status: CalendarStatus;
+  events: CalendarEvent[];
+};
+
+export type Integration = {
+  provider: 'google';
+  service: 'calendar' | 'gmail';
+  status: 'not_configured' | 'not_connected' | 'active' | 'needs_reauth';
+  granted_scopes: string[];
+  connected_at: string | null;
+  last_used_at: string | null;
+};
+
+export type NotificationItem = {
+  id: string;
+  source_agent: string;
+  title: string;
+  body: string;
+  channels: string[];
+  status: 'pending' | 'sent' | 'partial' | 'failed' | 'skipped';
+  held_for_quiet_hours: boolean;
+  deliver_after: string;
+  results: Record<string, { ok?: boolean; detail?: string }>;
+  created_at: string;
+};
+
+export type Preferences = {
+  whatsapp_available: boolean;
+  whatsapp_number: string | null;
+  whatsapp_verified: boolean;
+  push_enabled: boolean;
+  email_enabled: boolean;
+  whatsapp_enabled: boolean;
+  quiet_hours_enabled: boolean;
+  quiet_start: string;
+  quiet_end: string;
+  routing: Record<string, string[]>;
+};
+
+export type TaskView = 'today' | 'overdue' | 'upcoming' | 'someday' | 'done';
+
+const get = async <T,>(url: string) => (await api.get<T>(url)).data;
+
+export const useTasks = (view: TaskView) =>
+  useQuery({ queryKey: ['tasks', view], queryFn: () => get<Task[]>(`/api/v1/tasks?view=${view}`) });
+
+export const useTaskSummary = () =>
+  useQuery({ queryKey: ['tasks', 'summary'], queryFn: () => get<TaskSummary>('/api/v1/tasks/summary') });
+
+export const useAgenda = () => useQuery({ queryKey: ['agenda'], queryFn: () => get<Agenda>('/api/v1/agenda') });
+
+export const useApprovals = () =>
+  useQuery({ queryKey: ['approvals'], queryFn: () => get<Approval[]>('/api/v1/approvals') });
+
+export const useReminders = () =>
+  useQuery({ queryKey: ['reminders'], queryFn: () => get<Reminder[]>('/api/v1/reminders') });
+
+export const useNotifications = () =>
+  useQuery({ queryKey: ['notifications'], queryFn: () => get<NotificationItem[]>('/api/v1/notifications') });
+
+export const usePreferences = () =>
+  useQuery({ queryKey: ['preferences'], queryFn: () => get<Preferences>('/api/v1/notifications/preferences') });
+
+/** Refresh everything a change could affect. */
+function useInvalidate() {
+  const qc = useQueryClient();
+  return () =>
+    Promise.all(['tasks', 'agenda', 'approvals', 'reminders', 'notifications', 'trip'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+}
+
+export function useCreateTask() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (body: { title: string; due_at?: string | null; priority?: Task['priority'] }) =>
+      api.post<Task>('/api/v1/tasks', body).then((r) => r.data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useSetTaskDone() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, done }: { id: string; done: boolean }) => api.patch(`/api/v1/tasks/${id}`, { done }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useProposeReminder() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ taskId, remindAt }: { taskId: string; remindAt?: string }) =>
+      api.post<Approval>(`/api/v1/tasks/${taskId}/remind`, remindAt ? { remind_at: remindAt } : {}).then((r) => r.data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDecide() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ approval, decision }: { approval: Approval; decision: 'approve' | 'reject' }) =>
+      decision === 'approve'
+        ? api.post(`/api/v1/approvals/${approval.id}/approve`, { payload_hash: approval.payload_hash })
+        : api.post(`/api/v1/approvals/${approval.id}/reject`),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCancelReminder() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/api/v1/reminders/${id}`),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdatePreferences() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (changes: Partial<Preferences>) =>
+      api.put<Preferences>('/api/v1/notifications/preferences', changes).then((r) => r.data),
+    onSuccess: (data) => qc.setQueryData(['preferences'], data),
+  });
+}
+
+export function useSendTestAlert() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<NotificationItem>('/api/v1/notifications/test').then((r) => r.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
+  });
+}
+
+export const useIntegrations = () =>
+  useQuery({ queryKey: ['integrations'], queryFn: () => get<Integration[]>('/api/v1/integrations') });
+
+/** Ask the server for Google's consent URL. The caller opens it in an auth browser session. */
+export async function startGoogleConnect(service: Integration['service'], returnTo: string): Promise<string> {
+  const { data } = await api.post<{ authorization_url: string }>(
+    `/api/v1/integrations/google/${service}/connect`,
+    { return_to: returnTo },
+  );
+  return data.authorization_url;
+}
+
+export function useDisconnect() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (service: Integration['service']) => api.post(`/api/v1/integrations/google/${service}/disconnect`),
+    onSuccess: () => Promise.all([
+      qc.invalidateQueries({ queryKey: ['integrations'] }),
+      qc.invalidateQueries({ queryKey: ['agenda'] }),
+    ]),
+  });
+}
+
+// ---------- formatting ----------
+
+export function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+}
+
+export function formatDue(iso: string | null): string {
+  if (!iso) return 'No date';
+  const d = new Date(iso);
+  const today = new Date();
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+  if (sameDay(d, today)) return `Today ${formatTime(iso)}`;
+  if (sameDay(d, tomorrow)) return `Tomorrow ${formatTime(iso)}`;
+  return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + ` ${formatTime(iso)}`;
+}
+
+// ---------- Weather Agent ----------
+
+export type Place = {
+  id: string;
+  label: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  timezone: string;
+  is_primary: boolean;
+  alerts_enabled: boolean;
+};
+
+export type PlaceSearchResult = { name: string; latitude: number; longitude: number; timezone: string; country_code?: string | null };
+
+export type WeatherWarning = { kind: string; title: string; start: string; end: string; urgent: boolean };
+
+export type Forecast = {
+  place: { id: string; label: string; name: string };
+  timezone: string;
+  current: { temperature: number; feels_like: number; wind_speed: number; precipitation: number; summary: string; weather_code: number; rain_probability: number };
+  hourly: { time: string; temperature: number; precipitation: number; precipitation_probability: number; weather_code: number; wind_gusts: number }[];
+  daily: { date: string; temp_min: number; temp_max: number; precipitation_probability: number; weather_code: number; summary: string }[];
+  warnings: WeatherWarning[];
+};
+
+export const usePlaces = () => useQuery({ queryKey: ['places'], queryFn: () => get<Place[]>('/api/v1/weather/places') });
+
+export const useForecast = (placeId?: string | null, enabled = true) =>
+  useQuery({
+    queryKey: ['forecast', placeId ?? 'primary'],
+    queryFn: () => get<Forecast>(`/api/v1/weather/forecast${placeId ? `?place_id=${placeId}` : ''}`),
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+
+export async function searchPlaces(q: string): Promise<PlaceSearchResult[]> {
+  return get<PlaceSearchResult[]>(`/api/v1/weather/search?q=${encodeURIComponent(q)}`);
+}
+
+function useInvalidateWeather() {
+  const qc = useQueryClient();
+  return () => Promise.all([qc.invalidateQueries({ queryKey: ['places'] }), qc.invalidateQueries({ queryKey: ['forecast'] })]);
+}
+
+export function useAddPlace() {
+  const invalidate = useInvalidateWeather();
+  return useMutation({
+    mutationFn: (body: PlaceSearchResult & { label: string }) => api.post<Place>('/api/v1/weather/places', body).then((r) => r.data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdatePlace() {
+  const invalidate = useInvalidateWeather();
+  return useMutation({
+    mutationFn: ({ id, ...changes }: { id: string; label?: string; alerts_enabled?: boolean; is_primary?: boolean }) =>
+      api.patch<Place>(`/api/v1/weather/places/${id}`, changes).then((r) => r.data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeletePlace() {
+  const invalidate = useInvalidateWeather();
+  return useMutation({ mutationFn: (id: string) => api.delete(`/api/v1/weather/places/${id}`), onSuccess: invalidate });
+}
+
+// ---------- Email Agent ----------
+
+export type EmailCategory = 'needs_reply' | 'bills' | 'updates' | 'low_priority' | 'other';
+
+export type EmailOverview = {
+  status: 'not_connected' | 'active' | 'needs_reauth';
+  counts: Record<EmailCategory, number>;
+  last_sync_at: string | null;
+  last_error: string | null;
+  ai_enabled: boolean;
+};
+
+export type EmailMessage = {
+  gmail_id: string;
+  thread_id: string;
+  from_name: string | null;
+  from_addr: string | null;
+  subject: string;
+  snippet: string;
+  received_at: string;
+  category: EmailCategory;
+  is_unread: boolean;
+};
+
+export type ThreadInsight = {
+  thread_id: string;
+  message_count: number;
+  summary: string[];
+  action_items: { title: string; due_hint: string | null }[];
+  needs_reply: boolean;
+  generated_by: 'llm' | 'fallback';
+};
+
+export type Draft = { thread_id: string; to: string; subject: string; body: string; in_reply_to: string | null; generated_by: string };
+
+export const useEmailOverview = () =>
+  useQuery({ queryKey: ['email', 'overview'], queryFn: () => get<EmailOverview>('/api/v1/email/overview') });
+
+export const useEmailMessages = (category: EmailCategory | null, enabled = true) =>
+  useQuery({
+    queryKey: ['email', 'messages', category ?? 'all'],
+    queryFn: () => get<EmailMessage[]>(`/api/v1/email/messages${category ? `?category=${category}` : ''}`),
+    enabled,
+  });
+
+export const useThreadSummary = (threadId: string | null) =>
+  useQuery({
+    queryKey: ['email', 'summary', threadId],
+    queryFn: () => get<ThreadInsight>(`/api/v1/email/threads/${threadId}/summary`),
+    enabled: !!threadId,
+    retry: false,
+  });
+
+export function useSyncEmail() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post('/api/v1/email/sync').then((r) => r.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['email'] }),
+  });
+}
+
+export function useTasksFromThread() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (threadId: string) => api.post<Approval[]>(`/api/v1/email/threads/${threadId}/tasks`, {}).then((r) => r.data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDraftReply() {
+  return useMutation({
+    mutationFn: ({ threadId, instructions }: { threadId: string; instructions?: string }) =>
+      api.post<Draft>(`/api/v1/email/threads/${threadId}/draft`, { instructions: instructions || null }).then((r) => r.data),
+  });
+}
+
+export function useSaveDraft() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (draft: Draft) => api.post<Approval>(`/api/v1/email/threads/${draft.thread_id}/draft/save`, draft).then((r) => r.data),
+    onSuccess: invalidate,
+  });
+}
+
+export function formatAgo(iso: string): string {
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
+// ---------- News Agent ----------
+
+export type NewsStory = {
+  id: string;
+  title: string;
+  summary: string;
+  summarized_by: 'llm' | 'fallback';
+  topic: string;
+  published_at: string;
+  sources: { name: string; url: string }[];
+  reason: string | null;
+};
+
+export type NewsPrefs = { topics: string[]; keywords: string[]; muted: string[]; digest_enabled: boolean; digest_time: string };
+
+export const useNewsTopics = () =>
+  useQuery({ queryKey: ['news', 'topics'], queryFn: () => get<{ key: string; label: string }[]>('/api/v1/news/topics'), staleTime: Infinity });
+
+export const useNewsFeed = (topic: string | null) =>
+  useQuery({
+    queryKey: ['news', 'feed', topic ?? 'for-you'],
+    queryFn: () => get<NewsStory[]>(`/api/v1/news/feed${topic ? `?topic=${topic}` : ''}`),
+  });
+
+export const useNewsPrefs = () => useQuery({ queryKey: ['news', 'prefs'], queryFn: () => get<NewsPrefs>('/api/v1/news/preferences') });
+
+export function useUpdateNewsPrefs() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (changes: Partial<NewsPrefs>) => api.put<NewsPrefs>('/api/v1/news/preferences', changes).then((r) => r.data),
+    onSuccess: (data) => {
+      qc.setQueryData(['news', 'prefs'], data);
+      qc.invalidateQueries({ queryKey: ['news', 'feed'] });
+    },
+  });
+}
+
+export function useRefreshNews() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<{ updated_stories: number }>('/api/v1/news/refresh').then((r) => r.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['news', 'feed'] }),
+  });
+}
+
+// ---------- WhatsApp opt-in ----------
+
+export function useWhatsAppStart() {
+  return useMutation({
+    mutationFn: (phone: string) => api.post<{ sent_to: string }>('/api/v1/notifications/whatsapp/start', { phone }).then((r) => r.data),
+  });
+}
+
+export function useWhatsAppVerify() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (code: string) => api.post<Preferences>('/api/v1/notifications/whatsapp/verify', { code }).then((r) => r.data),
+    onSuccess: (data) => qc.setQueryData(['preferences'], data),
+  });
+}
+
+export function useWhatsAppStop() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.delete<Preferences>('/api/v1/notifications/whatsapp').then((r) => r.data),
+    onSuccess: (data) => qc.setQueryData(['preferences'], data),
+  });
+}
+
+// ---------- Travel Agent ----------
+
+export type TripState = 'upcoming' | 'ongoing' | 'past';
+export type BudgetStyle = 'budget' | 'mid' | 'comfort';
+
+export type TripSummary = {
+  id: string;
+  destination: string;
+  city: string;
+  start_date: string;
+  end_date: string;
+  nights: number;
+  travellers: number;
+  days_until: number;
+  state: TripState;
+  flights_booked: boolean;
+  stay_booked: boolean;
+};
+
+export type ItineraryDay = { date: string; title: string; morning: string; afternoon: string; evening: string };
+
+export type TripDetail = TripSummary & {
+  country_code: string | null;
+  latitude: number;
+  longitude: number;
+  timezone: string;
+  budget_style: BudgetStyle;
+  interests: string[];
+  notes: string;
+  itinerary: ItineraryDay[];
+  itinerary_generated_by: 'llm' | 'template';
+  budget: {
+    currency: string;
+    symbol: string;
+    lines: { category: string; label: string; low: number; high: number; basis: string }[];
+    total_low: number;
+    total_high: number;
+    notes: string[];
+  };
+  links: { kind: 'stay' | 'transport'; name: string; url: string }[];
+  home: string | null;
+  packing_status: string | null;
+};
+
+export type TripForecast = {
+  status: 'ok' | 'too_far' | 'past' | 'unavailable';
+  available_from?: string;
+  partial?: boolean;
+  days: { date: string; temp_min: number; temp_max: number; rain_probability: number; weather_code: number; summary: string; severe: boolean }[];
+};
+
+export type Suggestion = {
+  name: string; country_code: string; latitude: number; longitude: number; timezone: string;
+  blurb: string; reason: string; tags: string[];
+};
+
+export type NewTrip = {
+  destination: string; country_code?: string | null; latitude: number; longitude: number; timezone: string;
+  start_date: string; end_date: string; travellers: number; budget_style: BudgetStyle; interests: string[]; notes?: string;
+};
+
+export type TripChanges = Partial<Pick<TripDetail, 'start_date' | 'end_date' | 'travellers' | 'budget_style' | 'interests' | 'notes' | 'flights_booked' | 'stay_booked'>>;
+
+export const useTrips = () => useQuery({ queryKey: ['trips'], queryFn: () => get<TripSummary[]>('/api/v1/travel/trips') });
+
+export const useTrip = (id: string | undefined) =>
+  useQuery({ queryKey: ['trip', id], queryFn: () => get<TripDetail>(`/api/v1/travel/trips/${id}`), enabled: !!id });
+
+export const useTripForecast = (id: string | undefined) =>
+  useQuery({
+    queryKey: ['trip', id, 'forecast'],
+    queryFn: () => get<TripForecast>(`/api/v1/travel/trips/${id}/forecast`),
+    enabled: !!id,
+    staleTime: 10 * 60_000,
+  });
+
+export const useTravelInterests = () =>
+  useQuery({ queryKey: ['travel', 'interests'], queryFn: () => get<{ key: string; label: string }[]>('/api/v1/travel/interests'), staleTime: Infinity });
+
+export const useSuggestions = (month: number | null, interests: string[]) =>
+  useQuery({
+    queryKey: ['travel', 'suggestions', month, interests],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (month) params.append('month', String(month));
+      interests.forEach((i) => params.append('interest', i));
+      return get<Suggestion[]>(`/api/v1/travel/suggestions?${params.toString()}`);
+    },
+  });
+
+function useSetTrip() {
+  const qc = useQueryClient();
+  return (trip: TripDetail) => {
+    qc.setQueryData(['trip', trip.id], trip);
+    qc.invalidateQueries({ queryKey: ['trips'] });
+    qc.invalidateQueries({ queryKey: ['trip', trip.id, 'forecast'] });
+  };
+}
+
+export function useCreateTrip() {
+  const setTrip = useSetTrip();
+  return useMutation({
+    mutationFn: (trip: NewTrip) => api.post<TripDetail>('/api/v1/travel/trips', trip).then((r) => r.data),
+    onSuccess: setTrip,
+  });
+}
+
+export function useUpdateTrip(id: string) {
+  const setTrip = useSetTrip();
+  return useMutation({
+    mutationFn: (changes: TripChanges) => api.patch<TripDetail>(`/api/v1/travel/trips/${id}`, changes).then((r) => r.data),
+    onSuccess: setTrip,
+  });
+}
+
+export function useReplanTrip(id: string) {
+  const setTrip = useSetTrip();
+  return useMutation({
+    mutationFn: () => api.post<TripDetail>(`/api/v1/travel/trips/${id}/itinerary`).then((r) => r.data),
+    onSuccess: setTrip,
+  });
+}
+
+export function usePackingList(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<Approval>(`/api/v1/travel/trips/${id}/packing`).then((r) => r.data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['approvals'] });
+      qc.invalidateQueries({ queryKey: ['trip', id] });
+    },
+  });
+}
+
+export function useDeleteTrip() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/api/v1/travel/trips/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['trips'] }),
+  });
+}
+
+/** "Thu 17 – Mon 21 Dec", from ISO dates (no time zone shift). */
+export function formatTripDates(start: string, end: string): string {
+  const d = (iso: string) => new Date(`${iso}T12:00:00Z`);
+  const day = (x: Date) => x.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
+  const month = (x: Date) => x.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' });
+  const a = d(start), b = d(end);
+  if (start === end) return `${day(a)} ${month(a)}`;
+  return month(a) === month(b) ? `${day(a)} – ${day(b)} ${month(b)}` : `${day(a)} ${month(a)} – ${day(b)} ${month(b)}`;
+}
+
+export function tripWhen(t: Pick<TripSummary, 'state' | 'days_until'>): string {
+  if (t.state === 'past') return 'Past trip';
+  if (t.state === 'ongoing') return 'On now';
+  if (t.days_until === 1) return 'Tomorrow';
+  return `In ${t.days_until} days`;
+}
+
+// ---------- Account ----------
+
+export type Account = { email: string; created_at: string; sign_in_methods: string[]; has_password: boolean };
+
+export const useAccount = () => useQuery({ queryKey: ['account'], queryFn: () => get<Account>('/api/v1/me/account') });
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (body: { current_password: string; new_password: string }) => api.post('/api/v1/auth/password', body),
+  });
+}
+
+export function useEmailExport() {
+  return useMutation({
+    mutationFn: () => api.post<{ sent_to: string }>('/api/v1/me/export/email').then((r) => r.data),
+  });
+}
+
+export function useDeleteAccount() {
+  return useMutation({
+    mutationFn: (body: { confirm_email: string; password?: string }) => api.post('/api/v1/me/delete', body),
+  });
+}

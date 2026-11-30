@@ -1,0 +1,55 @@
+import axios, { AxiosError, isAxiosError, type InternalAxiosRequestConfig } from 'axios';
+
+import { API_BASE_URL } from './config';
+
+// eslint-disable-next-line import/no-named-as-default-member -- axios.create is the documented API
+export const api = axios.create({ baseURL: API_BASE_URL, timeout: 15000 });
+
+type TokenHooks = {
+  getAccessToken: () => string | null;
+  refresh: () => Promise<string | null>;
+};
+
+let hooks: TokenHooks | null = null;
+
+/** The auth store registers itself here, which avoids a circular import. */
+export function setTokenHooks(next: TokenHooks) {
+  hooks = next;
+}
+
+api.interceptors.request.use((config) => {
+  const token = hooks?.getAccessToken();
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+// On a 401, refresh once and retry the original request.
+api.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const config = error.config as (InternalAxiosRequestConfig & { _retried?: boolean }) | undefined;
+    const isAuthCall = config?.url?.includes('/auth/');
+    if (error.response?.status === 401 && config && !config._retried && !isAuthCall && hooks) {
+      config._retried = true;
+      const token = await hooks.refresh();
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+        return api(config);
+      }
+    }
+    throw error;
+  },
+);
+
+export function errorMessage(error: unknown): string {
+  if (isAxiosError(error)) {
+    if (!error.response) return `Can't reach the Nivora server at ${API_BASE_URL}.`;
+    const detail = (error.response.data as { detail?: unknown } | undefined)?.detail;
+    if (typeof detail === 'string') return detail;
+    if (Array.isArray(detail) && typeof detail[0]?.msg === 'string') {
+      return String(detail[0].msg).replace(/^Value error, /, '');
+    }
+    return `Request failed (${error.response.status}).`;
+  }
+  return error instanceof Error ? error.message : 'Something went wrong.';
+}
