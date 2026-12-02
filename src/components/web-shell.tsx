@@ -1,11 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Link, router, usePathname, type Href } from 'expo-router';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AssistantBar } from '@/components/assistant-bar';
 import { Backdrop } from '@/components/backdrop';
 import { ProfileButton } from '@/components/profile-menu';
+import { useAuth } from '@/core/auth-store';
+import { isAdmin } from '@/core/queries';
+import { MEDIUM_MIN, useResponsive } from '@/core/responsive';
 import { colors, radius, shadow } from '@/core/theme';
 
 /** True inside the web top bar layout: screens then skip their own avatar button. */
@@ -13,13 +16,13 @@ export const TopNavContext = createContext(false);
 export const useInTopNav = () => useContext(TopNavContext);
 
 const LINKS: { label: string; href: Href; match: string }[] = [
-  { label: 'Home', href: '/today', match: '/today' },
+  { label: 'Home', href: '/dashboard', match: '/dashboard' },
   { label: 'Tasks', href: '/tasks', match: '/tasks' },
   { label: 'Email', href: '/email', match: '/email' },
   { label: 'News', href: '/news', match: '/news' },
   { label: 'Travel', href: '/travel', match: '/travel' },
   { label: 'Weather', href: '/weather', match: '/weather' },
-  { label: 'Agents', href: '/dashboard', match: '/dashboard' },
+  { label: 'Agents', href: '/agents', match: '/agents' },
 ];
 
 export function Logo({ light, compact }: { light?: boolean; compact?: boolean }) {
@@ -47,42 +50,59 @@ function Clock() {
   );
 }
 
+const ADMIN_LINK = { label: 'Admin', href: '/admin' as Href, match: '/admin' };
+
 function TopBar() {
   const path = usePathname();
+  const admin = isAdmin(useAuth((s) => s.user));
+  const { width } = useResponsive();
+  const links = admin ? [...LINKS, ADMIN_LINK] : LINKS;
+  // Same website at every width; smaller windows drop the clock, then the brief button,
+  // shorten the assistant bar and let the nav pills scroll sideways.
+  const small = width < MEDIUM_MIN;
+  const showClock = width >= 1100;
+  const nav = links.map((l) => {
+    const active = path === l.match || path.startsWith(`${l.match}/`);
+    return (
+      <Link key={l.label} href={l.href} accessibilityState={{ selected: active }}
+        style={[styles.tab, small && styles.tabSmall, active && styles.tabActive]}>
+        {l.label}
+      </Link>
+    );
+  });
   return (
-    <View style={styles.bar} accessibilityRole="header">
-      <View style={[styles.inner, styles.top]}>
-        <Pressable accessibilityRole="link" accessibilityLabel="Personal AI Agent home" onPress={() => router.push('/today')}>
+    <View style={[styles.bar, small && { paddingTop: 12 }]} accessibilityRole="header">
+      <View style={[styles.inner, small && styles.innerSmall, styles.top, small && { gap: 10 }]}>
+        <Pressable accessibilityRole="link" accessibilityLabel="Personal AI Agent home" onPress={() => router.push('/dashboard')}>
           <Logo compact />
         </Pressable>
-        <AssistantBar />
-        <View style={styles.right}>
-          <Clock />
-          <Pressable accessibilityRole="button" accessibilityLabel="Morning brief" onPress={() => router.push('/brief')}
-            style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.round, hovered && { transform: [{ scale: 1.05 }] }]}>
-            <Ionicons name="sparkles" size={20} color={colors.fg} />
-          </Pressable>
-          <ProfileButton size={48} />
+        <AssistantBar compact={small} />
+        <View style={[styles.right, small && { gap: 8 }]}>
+          {showClock && <Clock />}
+          {!small && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Morning brief" onPress={() => router.push('/brief')}
+              style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.round, hovered && { transform: [{ scale: 1.05 }] }]}>
+              <Ionicons name="sparkles" size={20} color={colors.fg} />
+            </Pressable>
+          )}
+          <ProfileButton size={small ? 42 : 48} />
         </View>
       </View>
-      <View style={[styles.inner, { paddingTop: 4, zIndex: 1 }]}>
-        <View style={styles.tabs} accessibilityRole="tablist">
-          {LINKS.map((l) => {
-            const active = path === l.match || path.startsWith(`${l.match}/`);
-            return (
-              <Link key={l.label} href={l.href} accessibilityState={{ selected: active }}
-                style={[styles.tab, active && styles.tabActive]}>
-                {l.label}
-              </Link>
-            );
-          })}
-        </View>
+      <View style={[styles.inner, small && styles.innerSmall, { paddingTop: 4, zIndex: 1 }]}>
+        {width >= 820 ? (
+          <View style={styles.tabs} accessibilityRole="tablist">{nav}</View>
+        ) : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist"
+            style={{ marginTop: 10 }} contentContainerStyle={[styles.tabs, { marginTop: 0 }]}>
+            {nav}
+          </ScrollView>
+        )}
       </View>
     </View>
   );
 }
 
-/** Web on a wide window: a website-style top bar above every signed-in page. */
+/** The website: a top bar above every signed-in page, at every window width. */
 export function WebShell({ children }: { children: ReactNode }) {
   return (
     <TopNavContext.Provider value>
@@ -112,6 +132,7 @@ export function Footer() {
 const styles = StyleSheet.create({
   bar: { paddingTop: 20, paddingBottom: 6, zIndex: 10 },
   inner: { width: '100%', maxWidth: 1240, alignSelf: 'center', paddingHorizontal: 32 },
+  innerSmall: { paddingHorizontal: 16 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 18, zIndex: 30, position: 'relative' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   logo: { width: 40, height: 40, borderRadius: 13, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
@@ -124,6 +145,7 @@ const styles = StyleSheet.create({
   round: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', ...shadow.card },
   tabs: { flexDirection: 'row', alignSelf: 'flex-start', gap: 4, padding: 5, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.5)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.8)', marginTop: 10 },
   tab: { paddingHorizontal: 18, paddingVertical: 9, borderRadius: radius.pill, fontSize: 15, fontWeight: '500', color: colors.body },
+  tabSmall: { paddingHorizontal: 14, paddingVertical: 8, fontSize: 14 },
   tabActive: { backgroundColor: colors.surface, color: colors.fg, ...shadow.card },
   footer: { marginTop: 32, paddingTop: 20, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 },
   footerText: { fontSize: 13, color: colors.muted },

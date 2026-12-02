@@ -4,9 +4,11 @@ import { router, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { AgentGrid } from '@/components/agent-grid';
 import { AssistantBar } from '@/components/assistant-bar';
 import { ProfileButton } from '@/components/profile-menu';
-import { Card, Chip, IconButton, Panel, Row, Screen, SectionTitle, go, text } from '@/components/ui';
+import { StatTile } from '@/components/stat-tile';
+import { Button, Card, Chip, IconButton, Panel, Row, Screen, SectionTitle, go, text } from '@/components/ui';
 import { useInTopNav } from '@/components/web-shell';
 import { errorMessage } from '@/core/api';
 import { useAuth } from '@/core/auth-store';
@@ -15,7 +17,9 @@ import {
   formatDue,
   formatTime,
   formatTripDates,
+  isAdmin,
   tripWhen,
+  useAdminOverview,
   useAgenda,
   useApprovals,
   useBrief,
@@ -26,6 +30,7 @@ import {
   usePlaces,
   useProposeReminder,
   useSetTaskDone,
+  useTaskSummary,
   useTasks,
   useTrips,
   type Approval,
@@ -238,7 +243,7 @@ function ForYouPanel({ style }: { style?: StyleProp<ViewStyle> }) {
 
   return (
     <Panel style={style} title="For you" subtitle="What’s going on around you"
-      actions={<IconButton label="Open your agents" tone="surface" onPress={go('/dashboard')} />}>
+      actions={<IconButton label="Open your agents" tone="surface" onPress={go('/agents')} />}>
       <View style={styles.tabs} accessibilityRole="tablist">
         {TABS.map((t) => (
           <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} onPress={() => setTab(t)}
@@ -252,9 +257,66 @@ function ForYouPanel({ style }: { style?: StyleProp<ViewStyle> }) {
   );
 }
 
+// ---------- key numbers ----------
+
+function KeyNumbers() {
+  const summary = useTaskSummary();
+  const approvals = useApprovals();
+  const email = useEmailOverview();
+  const trips = useTrips();
+  const s = summary.data;
+  const e = email.data;
+  const next = trips.data?.find((t) => t.state !== 'past');
+  const waiting = approvals.data?.length;
+  return (
+    <View style={styles.tiles}>
+      <StatTile label="Tasks due" icon="checkbox-outline" onPress={go('/tasks')}
+        value={s ? s.today_open + s.overdue : undefined}
+        detail={s ? (s.overdue ? `${s.overdue} overdue` : `${s.today_done} done today`) : undefined}
+        tone={s?.overdue ? 'danger' : 'default'} />
+      <StatTile label="Waiting on you" icon="shield-checkmark-outline" onPress={go('/approvals')}
+        value={waiting} detail={waiting ? 'Approvals' : waiting === 0 ? 'All clear' : undefined}
+        tone={waiting ? 'warn' : 'default'} />
+      <StatTile label="Important email" icon="mail-outline" onPress={go(e?.status === 'active' ? '/email' : '/settings')}
+        value={e ? (e.status === 'active' ? e.counts.needs_reply : '–') : undefined}
+        detail={e ? (e.status === 'active' ? `${e.counts.bills} bills this week` : 'Connect Gmail') : undefined} />
+      <StatTile label="Next trip" icon="airplane-outline" tone="navy"
+        onPress={next ? () => router.push(`/trip/${next.id}` as Href) : go('/trip/new')}
+        value={trips.data ? (next?.city ?? 'None') : undefined}
+        detail={trips.data ? (next ? tripWhen(next) : 'Plan one') : undefined} />
+    </View>
+  );
+}
+
+/** Admins see the state of the whole app at a glance, with a way into the admin panel. */
+function AdminSummary() {
+  const user = useAuth((s) => s.user);
+  const admin = isAdmin(user);
+  const overview = useAdminOverview(admin);
+  if (!admin) return null;
+  const o = overview.data;
+  const problems = o?.health.filter((h) => h.state === 'warn' || h.state === 'down') ?? [];
+  return (
+    <Card style={styles.admin}>
+      <View style={styles.adminIcon}><Ionicons name="shield-checkmark" size={22} color={colors.warn} /></View>
+      <View style={{ flex: 1, gap: 2, minWidth: 180 }}>
+        <Text style={text.strong}>Admin</Text>
+        <Text style={text.muted} numberOfLines={2}>
+          {o ? `${o.users} users · ${o.active_7d} active this week · ${o.new_users_7d} new · `
+            + (problems.length ? `${problems.length} ${problems.length === 1 ? 'thing needs' : 'things need'} a look` : 'all systems OK')
+            : overview.isError ? 'Couldn’t load the overview' : 'Loading…'}
+        </Text>
+      </View>
+      <View style={{ flexDirection: 'row' }}>
+        <Button label="Open admin" icon="arrow-forward" variant="secondary" onPress={go('/admin')} />
+      </View>
+    </Card>
+  );
+}
+
 // ---------- screen ----------
 
-export default function Today() {
+export default function Dashboard() {
   const user = useAuth((s) => s.user);
   const { wide } = useResponsive();
   const inTopNav = useInTopNav();
@@ -283,8 +345,18 @@ export default function Today() {
 
       <View style={[styles.hello, wide && { marginTop: 8, marginBottom: 8 }]}>
         <Text style={styles.date}>{date}</Text>
-        <Text style={[styles.greeting, wide && styles.greetingWide]}>{greeting()}, {firstName}</Text>
+        <View style={styles.helloRow}>
+          <Text style={[styles.greeting, wide && styles.greetingWide]}>{greeting()}, {firstName}</Text>
+          {wide && (
+            <View style={{ flexDirection: 'row' }}>
+              <Button label="Open morning brief" icon="sparkles-outline" color={colors.fg} onPress={go('/brief')} />
+            </View>
+          )}
+        </View>
       </View>
+
+      <KeyNumbers />
+      <AdminSummary />
 
       <View style={wide ? styles.panelsRow : styles.panelsColumn}>
         <ActionsPanel style={wide ? { flex: 1 } : undefined} />
@@ -315,6 +387,12 @@ export default function Today() {
           )}
         </>
       )}
+
+      <View style={styles.sectionRow}>
+        <SectionTitle>Your agents</SectionTitle>
+        <Chip label="All agents" icon="grid-outline" onPress={go('/agents')} />
+      </View>
+      <AgentGrid />
     </Screen>
   );
 }
@@ -322,6 +400,11 @@ export default function Today() {
 const styles = StyleSheet.create({
   phoneTop: { flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 20 },
   hello: { gap: 4, marginTop: 4 },
+  helloRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  admin: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, flexWrap: 'wrap' },
+  adminIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.warnSoft, alignItems: 'center', justifyContent: 'center' },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
   date: { fontSize: 15, color: colors.muted },
   greeting: { fontSize: 32, fontWeight: '400', color: colors.fg, letterSpacing: -1, lineHeight: 38 },
   greetingWide: { fontSize: 46, lineHeight: 54, letterSpacing: -1.6 },

@@ -6,6 +6,7 @@ import { TextField } from '@/components/fields';
 import { Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { useCreateRule, useDeleteRule, useParseRule, useRules, useUpdateRule, type Rule, type RuleKind } from '@/core/queries';
+import { useResponsive } from '@/core/responsive';
 import { AGENTS, colors } from '@/core/theme';
 
 const EXAMPLES = [
@@ -39,6 +40,7 @@ function RuleRow({ rule, last }: { rule: Rule; last: boolean }) {
 }
 
 export default function Rules() {
+  const { wide } = useResponsive();
   const rules = useRules();
   const parse = useParseRule();
   const create = useCreateRule();
@@ -56,7 +58,10 @@ export default function Rules() {
   };
 
   return (
-    <Screen width="form" title="Standing rules" back subtitle="Things Personal AI Agent keeps an eye on for you">
+    <Screen title="Standing rules" back subtitle="Things Personal AI Agent keeps an eye on for you">
+      {/* Wide web windows: write a rule on the left, your rules beside it. */}
+      <View style={wide ? styles.columns : styles.stack}>
+      <View style={wide ? styles.half : styles.stack}>
       <Card style={{ padding: 14, gap: 10 }}>
         <Text style={text.strong}>New rule</Text>
         <TextField label="Describe the rule" value={textValue} onChangeText={(v) => { setTextValue(v); parse.reset(); }}
@@ -89,7 +94,9 @@ export default function Rules() {
         {parse.isError && <Text style={styles.error} accessibilityRole="alert">{errorMessage(parse.error)}</Text>}
         {create.isError && <Text style={styles.error} accessibilityRole="alert">{errorMessage(create.error)}</Text>}
       </Card>
+      </View>
 
+      <View style={wide ? styles.half : styles.stack}>
       <SectionTitle>Your rules</SectionTitle>
       {rules.isLoading ? (
         <ActivityIndicator color={colors.accent} />
@@ -101,11 +108,16 @@ export default function Rules() {
       <Text style={text.muted}>
         Rules only send you alerts. They never send, buy, change or delete anything. Weather rules check the evening before; email rules need Gmail connected.
       </Text>
+      </View>
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  columns: { flexDirection: 'row', gap: 24, alignItems: 'flex-start' },
+  half: { flex: 1, minWidth: 0, gap: 16 },
+  stack: { gap: 16 },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
   example: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
   exampleText: { color: colors.accentDark, fontSize: 13, flex: 1 },

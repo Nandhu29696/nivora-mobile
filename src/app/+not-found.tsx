@@ -13,7 +13,7 @@ export default function NotFound() {
       <P>The page you’re looking for doesn’t exist or has moved.</P>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button label={signedIn ? 'Go to Home' : 'Go to the home page'} icon="home-outline"
-          onPress={() => router.replace(signedIn ? '/today' : '/')} />
+          onPress={() => router.replace(signedIn ? '/dashboard' : '/')} />
       </View>
     </PublicPage>
   );

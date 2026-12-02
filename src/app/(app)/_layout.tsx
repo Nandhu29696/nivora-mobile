@@ -12,7 +12,7 @@ import { colors } from '@/core/theme';
 export default function SignedInLayout() {
   const status = useAuth((s) => s.status);
   const userId = useAuth((s) => s.user?.id);
-  const { wide } = useResponsive();
+  const { web } = useResponsive();
 
   useEffect(() => {
     if (!userId) return;
@@ -25,6 +25,6 @@ export default function SignedInLayout() {
   if (status === 'loading') return null;
   if (status === 'signedOut') return <Redirect href="/login" />;
   const stack = <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.pageBase } }} />;
-  // Wide web windows: a website-style top bar above every signed-in page.
-  return wide ? <WebShell>{stack}</WebShell> : stack;
+  // The web is a website at every width: its top bar sits above every signed-in page.
+  return web ? <WebShell>{stack}</WebShell> : stack;
 }

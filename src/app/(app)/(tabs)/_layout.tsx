@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useResponsive } from '@/core/responsive';
 import { colors, type IconName } from '@/core/theme';
 
 const TABS: { name: string; title: string; icon: IconName }[] = [
-  { name: 'today', title: 'Today', icon: 'sunny-outline' },
+  { name: 'dashboard', title: 'Home', icon: 'grid-outline' },
   { name: 'tasks', title: 'Tasks', icon: 'checkbox-outline' },
   { name: 'email', title: 'Email', icon: 'mail-outline' },
   { name: 'news', title: 'News', icon: 'newspaper-outline' },
@@ -13,18 +14,21 @@ const TABS: { name: string; title: string; icon: IconName }[] = [
 ];
 
 export default function TabsLayout() {
-  const { wide } = useResponsive();
+  const { web } = useResponsive();
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.muted,
-        // Wide web windows navigate with the top bar, so the tab bar is hidden there.
+        // The website navigates with its top bar, so the app tab bar is hidden on the web.
         sceneStyle: { backgroundColor: colors.pageBase },
-        tabBarStyle: wide ? { display: 'none' } : {
-          backgroundColor: 'rgba(255,255,255,0.92)', borderTopWidth: 0, height: 68, paddingTop: 8,
-          shadowColor: '#3b4763', shadowOpacity: 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: -4 }, elevation: 8,
+        // Phones: a floating, rounded bar that sits just above the bottom edge.
+        tabBarStyle: web ? { display: 'none' } : {
+          backgroundColor: 'rgba(255,255,255,0.96)', borderTopWidth: 0, height: 64 + insets.bottom, paddingTop: 8,
+          marginHorizontal: 12, marginBottom: 10, borderRadius: 28, paddingBottom: Math.max(insets.bottom, 8),
+          shadowColor: '#3b4763', shadowOpacity: 0.14, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 10,
         },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}

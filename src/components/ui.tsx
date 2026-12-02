@@ -22,17 +22,18 @@ export function Screen({ children, title, subtitle, back, right, width = 'conten
   /** Show the avatar / account menu in the header (the web top bar shows its own). */
   profile?: boolean;
 }) {
-  const { wide } = useResponsive();
+  const { wide, web } = useResponsive();
   const inTopNav = useInTopNav();
   const showProfile = profile && !inTopNav;
-  const frame = wide ? { width: '100%' as const, maxWidth: width === 'form' ? FORM_MAX : width === 'full' ? FULL_MAX : CONTENT_MAX, alignSelf: 'center' as const } : null;
+  // Web pages keep a website frame at every width; only the side padding changes.
+  const frame = web ? { width: '100%' as const, maxWidth: width === 'form' ? FORM_MAX : width === 'full' ? FULL_MAX : CONTENT_MAX, alignSelf: 'center' as const } : null;
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <Backdrop />
       {Platform.OS === 'web' && title && <Head><title>{`${title} · Personal AI Agent`}</title></Head>}
       {(title || back) && (
-        <View style={[styles.header, frame, wide && styles.headerWide]}>
-          {back && (
+        <View style={[styles.header, frame, web && styles.headerWeb, wide && styles.headerWide]}>
+          {back && !web && (
             <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.iconBtn}>
               <Ionicons name="chevron-back" size={24} color={colors.fg} />
             </Pressable>
@@ -47,9 +48,9 @@ export function Screen({ children, title, subtitle, back, right, width = 'conten
           </View>
         </View>
       )}
-      <ScrollView contentContainerStyle={[styles.content, frame, wide && styles.contentWide]}>
+      <ScrollView contentContainerStyle={[styles.content, frame, web && styles.contentWeb, wide && styles.contentWide]}>
         {children}
-        {wide && <Footer />}
+        {web && <Footer />}
       </ScrollView>
     </SafeAreaView>
   );
@@ -215,7 +216,9 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 13, color: colors.muted, marginBottom: 2 },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glass, marginRight: 4 },
   content: { padding: 18, paddingTop: 6, gap: 16, paddingBottom: 40 },
+  headerWeb: { paddingHorizontal: 20, paddingTop: 20 },
   headerWide: { paddingHorizontal: 32, paddingTop: 28 },
+  contentWeb: { paddingHorizontal: 20, gap: 18 },
   contentWide: { paddingHorizontal: 32, gap: 20 },
   cardShadow: { borderRadius: radius.lg, backgroundColor: colors.surface, ...shadow.card },
   cardInner: { borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)' },

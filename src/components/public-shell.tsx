@@ -40,7 +40,7 @@ export function PublicNav() {
         )}
         <View style={{ flex: 1 }} />
         {signedIn ? (
-          <Cta label="Open the app" primary onPress={() => router.push('/today')} />
+          <Cta label="Open the app" primary onPress={() => router.push('/dashboard')} />
         ) : (
           <>
             <Cta label="Sign in" onPress={() => router.push('/login')} />

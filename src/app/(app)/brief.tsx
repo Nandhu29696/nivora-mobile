@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 're
 import { Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { useBrief, useBriefSettings, useSendBriefNow, useUpdateBriefSettings } from '@/core/queries';
+import { useResponsive } from '@/core/responsive';
 import { AGENTS, colors, type AgentKey } from '@/core/theme';
 
 const TIMES = ['06:00:00', '06:30:00', '07:00:00', '07:30:00', '08:00:00', '09:00:00'];
@@ -23,6 +24,7 @@ function Chip({ label, active, onPress }: { label: string; active: boolean; onPr
 }
 
 export default function BriefScreen() {
+  const { wide } = useResponsive();
   const brief = useBrief();
   const settings = useBriefSettings();
   const update = useUpdateBriefSettings();
@@ -31,7 +33,10 @@ export default function BriefScreen() {
   const s = settings.data;
 
   return (
-    <Screen width="form" title="Morning brief" back subtitle={s?.brief_enabled ? `Every day at ${s.brief_time.slice(0, 5)}` : 'Off'}>
+    <Screen title="Morning brief" back subtitle={s?.brief_enabled ? `Every day at ${s.brief_time.slice(0, 5)}` : 'Off'}>
+      {/* Wide web windows: the brief on the left, its settings beside it. */}
+      <View style={wide ? styles.columns : styles.stack}>
+      <View style={wide ? styles.main : styles.stack}>
       {brief.isLoading ? (
         <ActivityIndicator color={colors.accent} />
       ) : brief.isError ? (
@@ -59,7 +64,9 @@ export default function BriefScreen() {
           </Card>
         </>
       ) : null}
+      </View>
 
+      <View style={wide ? styles.side : styles.stack}>
       <SectionTitle>Settings</SectionTitle>
       {s && (
         <Card style={{ padding: 14, gap: 12 }}>
@@ -100,11 +107,17 @@ export default function BriefScreen() {
       </View>
       {sendNow.isSuccess && <Text style={text.muted} accessibilityRole="alert">Sent on your Morning brief channels.</Text>}
       {sendNow.isError && <Text style={styles.error}>{errorMessage(sendNow.error)}</Text>}
+      </View>
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  columns: { flexDirection: 'row', gap: 24, alignItems: 'flex-start' },
+  main: { flex: 3, minWidth: 0, gap: 16 },
+  side: { flex: 2, minWidth: 0, gap: 16 },
+  stack: { gap: 16 },
   hero: { backgroundColor: colors.accent, borderRadius: 16, padding: 16, gap: 6 },
   heroSmall: { fontSize: 13, color: '#d6efea' },
   heroBig: { fontSize: 18, fontWeight: '700', color: '#fff', lineHeight: 24 },

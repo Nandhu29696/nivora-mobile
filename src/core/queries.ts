@@ -780,6 +780,28 @@ export type AdminRequestLog = {
   status_code: number; duration_ms: number; occurred_at: string;
 };
 
+export type AdminHealth = { name: string; state: 'ok' | 'warn' | 'down' | 'off'; detail: string };
+export type AdminOverview = {
+  users: number; new_users_7d: number; active_7d: number; admins: number; disabled: number;
+  approvals_pending: number; approvals_decided_7d: number; approvals_approved_7d: number;
+  alerts_7d: number; alerts_delivered_7d: number; errors_24h: number;
+  signins: { day: string; users: number }[];
+  agent_usage: { agent: string; count: number }[];
+  health: AdminHealth[];
+};
+export type AdminRole = { name: string; description: string; users: number };
+
+export const useAdminOverview = (enabled = true) =>
+  useQuery({
+    queryKey: ['admin', 'overview'],
+    queryFn: () => get<AdminOverview>('/api/v1/admin/overview'),
+    refetchInterval: 30_000,
+    enabled,
+  });
+
+export const useAdminRoles = () =>
+  useQuery({ queryKey: ['admin', 'roles'], queryFn: () => get<AdminRole[]>('/api/v1/admin/roles') });
+
 export const useAdminStats = () => useQuery({ queryKey: ['admin', 'stats'], queryFn: () => get<AdminStats>('/api/v1/admin/stats') });
 
 export const useAdminOperations = () =>
@@ -789,11 +811,11 @@ export const useAdminOperations = () =>
     refetchInterval: 15_000,
   });
 
-export const useAdminAudit = (q: string) =>
+export const useAdminAudit = (q: string, limit = 50) =>
   useQuery({
-    queryKey: ['admin', 'audit', q],
+    queryKey: ['admin', 'audit', q, limit],
     queryFn: () => {
-      const params = new URLSearchParams({ limit: '50' });
+      const params = new URLSearchParams({ limit: String(limit) });
       if (q.trim()) params.set('q', q.trim());
       return get<AdminAuditEvent[]>(`/api/v1/admin/audit?${params.toString()}`);
     },
