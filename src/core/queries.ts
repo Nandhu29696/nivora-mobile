@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from './api';
+import { useAuth, type User } from './auth-store';
 
 export type Task = {
   id: string;
@@ -53,6 +54,8 @@ export type Integration = {
   granted_scopes: string[];
   connected_at: string | null;
   last_used_at: string | null;
+  last_error: string | null;
+  connected_email: string | null;
 };
 
 export type NotificationItem = {
@@ -125,6 +128,38 @@ export function useSetTaskDone() {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: ({ id, done }: { id: string; done: boolean }) => api.patch(`/api/v1/tasks/${id}`, { done }),
+    onSuccess: invalidate,
+  });
+}
+
+export type TaskChanges = Partial<Pick<Task, 'title' | 'notes' | 'due_at' | 'priority'>> & { done?: boolean };
+
+export function useUpdateTask() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, ...changes }: TaskChanges & { id: string }) =>
+      api.patch<Task>(`/api/v1/tasks/${id}`, changes).then((r) => r.data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteTask() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/api/v1/tasks/${id}`),
+    onSuccess: invalidate,
+  });
+}
+
+/** Several tasks at once (desktop multi-select): complete or delete. */
+export function useBulkTasks() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: async ({ ids, action }: { ids: string[]; action: 'done' | 'delete' }) => {
+      await Promise.all(ids.map((id) => (action === 'done'
+        ? api.patch(`/api/v1/tasks/${id}`, { done: true })
+        : api.delete(`/api/v1/tasks/${id}`))));
+    },
     onSuccess: invalidate,
   });
 }
@@ -415,7 +450,9 @@ export function useRefreshNews() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => api.post<{ updated_stories: number }>('/api/v1/news/refresh').then((r) => r.data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['news', 'feed'] }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['news', 'feed'] });
+    },
   });
 }
 
@@ -698,5 +735,112 @@ export function useDeleteRule() {
   return useMutation({
     mutationFn: (id: string) => api.delete(`/api/v1/assistant/rules/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['rules'] }),
+  });
+}
+
+// ---------- Profile ----------
+
+export function useUpdateProfile() {
+  const setUser = useAuth((st) => st.setUser);
+  return useMutation({
+    mutationFn: (changes: { display_name?: string; phone?: string }) =>
+      api.patch<User>('/api/v1/me', changes).then((r) => r.data),
+    onSuccess: (user) => setUser(user),
+  });
+}
+
+export const isAdmin = (user: User | null | undefined) => !!user?.roles?.includes('admin');
+
+// ---------- Admin ----------
+
+export type AdminUser = {
+  id: string; email: string; display_name: string | null; status: 'active' | 'disabled';
+  roles: string[]; sign_in_methods: string[]; created_at: string; last_login_at: string | null;
+};
+export type AdminStats = { users: number; active_last_7_days: number; disabled: number; admins: number };
+export type AdminJob = {
+  name: string; last_run_at: string | null; last_started_at: string | null;
+  last_completed_at: string | null; last_duration_ms: number | null;
+  last_status: string | null; last_result_count: number | null; last_error_type: string | null;
+};
+export type AdminJobExecution = {
+  id: string; job_name: string; started_at: string; completed_at: string;
+  duration_ms: number; status: string; result_count: number; error_type: string | null;
+};
+export type AdminWorker = {
+  worker_id: string; started_at: string; last_seen_at: string;
+  poll_seconds: number; status: string; online: boolean;
+};
+export type AdminAuditEvent = {
+  id: string; owner_user_id: string | null; owner_email: string | null;
+  actor: string; action: string; target: string | null; created_at: string;
+};
+export type AdminRequestLog = {
+  id: string; request_id: string; method: string; path: string;
+  status_code: number; duration_ms: number; occurred_at: string;
+};
+
+export const useAdminStats = () => useQuery({ queryKey: ['admin', 'stats'], queryFn: () => get<AdminStats>('/api/v1/admin/stats') });
+
+export const useAdminOperations = () =>
+  useQuery({
+    queryKey: ['admin', 'operations'],
+    queryFn: () => get<{ jobs: AdminJob[]; recent_runs: AdminJobExecution[]; workers: AdminWorker[] }>('/api/v1/admin/operations'),
+    refetchInterval: 15_000,
+  });
+
+export const useAdminAudit = (q: string) =>
+  useQuery({
+    queryKey: ['admin', 'audit', q],
+    queryFn: () => {
+      const params = new URLSearchParams({ limit: '50' });
+      if (q.trim()) params.set('q', q.trim());
+      return get<AdminAuditEvent[]>(`/api/v1/admin/audit?${params.toString()}`);
+    },
+  });
+
+export const useAdminRequestLogs = (q: string, statusCode: string) =>
+  useQuery({
+    queryKey: ['admin', 'request-logs', q, statusCode],
+    queryFn: () => {
+      const params = new URLSearchParams({ limit: '50' });
+      if (q.trim()) params.set('q', q.trim());
+      if (/^[1-5]\d\d$/.test(statusCode)) params.set('status_code', statusCode);
+      return get<AdminRequestLog[]>(`/api/v1/admin/request-logs?${params.toString()}`);
+    },
+    refetchInterval: 15_000,
+  });
+
+export const useAdminUsers = (q: string, role: string | null) =>
+  useQuery({
+    queryKey: ['admin', 'users', q, role],
+    queryFn: () => {
+      const params = new URLSearchParams({ limit: '100' });
+      if (q.trim()) params.set('q', q.trim());
+      if (role) params.set('role', role);
+      return get<{ total: number; users: AdminUser[] }>(`/api/v1/admin/users?${params.toString()}`);
+    },
+  });
+
+function useInvalidateAdmin() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: ['admin'] });
+}
+
+export function useChangeRole() {
+  const invalidate = useInvalidateAdmin();
+  return useMutation({
+    mutationFn: ({ id, role, grant }: { id: string; role: string; grant: boolean }) =>
+      api.post<AdminUser>(`/api/v1/admin/users/${id}/roles`, { role, grant }).then((r) => r.data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useChangeStatus() {
+  const invalidate = useInvalidateAdmin();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: 'active' | 'disabled' }) =>
+      api.post<AdminUser>(`/api/v1/admin/users/${id}/status`, { status }).then((r) => r.data),
+    onSuccess: invalidate,
   });
 }

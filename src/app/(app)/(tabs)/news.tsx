@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, Tex
 
 import { Card, Pill, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
+import { useResponsive } from '@/core/responsive';
 import {
   formatAgo,
   useNewsFeed,
@@ -99,6 +100,7 @@ function StoryCard({ story, hero }: { story: NewsStory; hero: boolean }) {
 }
 
 export default function News() {
+  const { wide } = useResponsive();
   const [topic, setTopic] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const topics = useNewsTopics();
@@ -126,36 +128,76 @@ export default function News() {
         <Interests prefs={prefs.data} topics={topics.data} onClose={() => setEditing(false)} />
       )}
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        <Chip label="For you" active={topic === null} onPress={() => setTopic(null)} />
-        {(topics.data ?? []).map((t) => <Chip key={t.key} label={t.label} active={topic === t.key} onPress={() => setTopic(t.key)} />)}
-      </ScrollView>
+      <View style={[styles.feedLayout, wide && styles.feedLayoutWide]}>
+        {wide && (
+          <View style={styles.topicRail}>
+            <Text style={styles.railTitle}>Topics</Text>
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: topic === null }} onPress={() => setTopic(null)}
+              style={[styles.topicItem, topic === null && styles.topicActive]}>
+              <Text style={[styles.topicText, topic === null && styles.topicTextActive]}>For you</Text>
+              {topic === null && <Text style={styles.topicCount}>{stories.length}</Text>}
+            </Pressable>
+            {(topics.data ?? []).map((t) => (
+              <Pressable key={t.key} accessibilityRole="button" accessibilityState={{ selected: topic === t.key }} onPress={() => setTopic(t.key)}
+                style={[styles.topicItem, topic === t.key && styles.topicActive]}>
+                <Text style={[styles.topicText, topic === t.key && styles.topicTextActive]}>{t.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
 
-      {feed.isLoading ? (
-        <ActivityIndicator color={BROWN} />
-      ) : feed.isError ? (
-        <Text style={styles.error}>{errorMessage(feed.error)}</Text>
-      ) : !stories.length ? (
-        <Card style={{ padding: 16, gap: 8 }}>
-          <Text style={text.strong}>No stories yet</Text>
-          <Text style={text.body}>Personal AI Agent checks the news every 30 minutes. Tap refresh to check now.</Text>
-        </Card>
-      ) : (
-        <>
-          <StoryCard story={stories[0]} hero />
-          {stories.length > 1 && <SectionTitle>More stories</SectionTitle>}
-          {stories.slice(1, 15).map((s) => <StoryCard key={s.id} story={s} hero={false} />)}
-        </>
-      )}
+        <View style={[styles.feedContent, wide && styles.feedContentWide]}>
+          {!wide && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              <Chip label="For you" active={topic === null} onPress={() => setTopic(null)} />
+              {(topics.data ?? []).map((t) => <Chip key={t.key} label={t.label} active={topic === t.key} onPress={() => setTopic(t.key)} />)}
+            </ScrollView>
+          )}
 
-      <Text style={text.muted}>
-        Personal AI Agent summarises each story from the linked sources and merges duplicate reports. Tap a source to read the original.
-      </Text>
+          {feed.isLoading ? (
+            <ActivityIndicator color={BROWN} />
+          ) : feed.isError ? (
+            <Text style={styles.error}>{errorMessage(feed.error)}</Text>
+          ) : !stories.length ? (
+            <Card style={{ padding: 16, gap: 8 }}>
+              <Text style={text.strong}>No stories yet</Text>
+              <Text style={text.body}>Personal AI Agent checks the news every 30 minutes. Tap refresh to check now.</Text>
+            </Card>
+          ) : (
+            <>
+              <StoryCard story={stories[0]} hero />
+              {stories.length > 1 && <SectionTitle>More stories</SectionTitle>}
+              <View style={wide ? styles.storyGrid : undefined}>
+                {stories.slice(1, 15).map((s) => (
+                  <View key={s.id} style={wide ? styles.storyTile : undefined}><StoryCard story={s} hero={false} /></View>
+                ))}
+              </View>
+            </>
+          )}
+          <Text style={text.muted}>
+            Personal AI Agent summarises each story from the linked sources and merges duplicate reports. Tap a source to read the original.
+          </Text>
+        </View>
+      </View>
+
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  feedLayout: { gap: 14 },
+  feedLayoutWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 22 },
+  topicRail: { width: 210, gap: 4, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.56)' },
+  railTitle: { fontSize: 12, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.7, paddingHorizontal: 10, paddingVertical: 8 },
+  topicItem: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, borderRadius: 10 },
+  topicActive: { backgroundColor: colors.surface },
+  topicText: { fontSize: 14, color: colors.body },
+  topicTextActive: { color: colors.fg, fontWeight: '600' },
+  topicCount: { fontSize: 12, color: colors.muted },
+  feedContent: { gap: 16 },
+  feedContentWide: { flex: 1, minWidth: 0 },
+  storyGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  storyTile: { width: '49%', minWidth: 280 },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

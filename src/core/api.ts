@@ -1,9 +1,19 @@
 import axios, { AxiosError, isAxiosError, type InternalAxiosRequestConfig } from 'axios';
 
+import { Platform } from 'react-native';
+
 import { API_BASE_URL } from './config';
 
+export const IS_WEB = Platform.OS === 'web';
+
+// Web: send cookies (the refresh token lives in an httpOnly cookie the page can't read) and
+// say we're the web app, which the server requires before it reads that cookie.
 // eslint-disable-next-line import/no-named-as-default-member -- axios.create is the documented API
-export const api = axios.create({ baseURL: API_BASE_URL, timeout: 15000 });
+export const api = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: 15000,
+  ...(IS_WEB ? { withCredentials: true, headers: { 'X-Client': 'web' } } : {}),
+});
 
 type TokenHooks = {
   getAccessToken: () => string | null;

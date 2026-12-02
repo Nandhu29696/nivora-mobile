@@ -3,7 +3,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Button, Card, Pill, Screen, go, text } from '@/components/ui';
+import { router, useLocalSearchParams } from 'expo-router';
+
+import { Button, Card, Chip, Pill, Screen, go, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { connectGoogle } from '@/core/connect';
 import {
@@ -19,7 +21,8 @@ import {
   type EmailCategory,
   type EmailMessage,
 } from '@/core/queries';
-import { AGENTS, colors } from '@/core/theme';
+import { useResponsive } from '@/core/responsive';
+import { AGENTS, colors, radius } from '@/core/theme';
 
 const PURPLE = AGENTS.email.color;
 const COUNTS: { key: EmailCategory; label: string }[] = [
@@ -126,6 +129,115 @@ function ThreadPanel({ message, aiEnabled }: { message: EmailMessage; aiEnabled:
 }
 
 export default function Email() {
+  // Wide web windows get three panes; phones and narrow windows keep this layout.
+  const { wide } = useResponsive();
+  return wide ? <EmailDesktop /> : <EmailMobile />;
+}
+
+const NAV: { key: EmailCategory | 'all'; label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
+  { key: 'needs_reply', label: 'Need reply', icon: 'arrow-undo-outline' },
+  { key: 'bills', label: 'Bills', icon: 'receipt-outline' },
+  { key: 'updates', label: 'Updates', icon: 'notifications-outline' },
+  { key: 'low_priority', label: 'Low priority', icon: 'arrow-down-circle-outline' },
+  { key: 'all', label: 'All mail', icon: 'mail-outline' },
+];
+
+function EmailDesktop() {
+  const params = useLocalSearchParams<{ category?: string; m?: string }>();
+  const overview = useEmailOverview();
+  const connected = overview.data?.status === 'active';
+  const nav = (NAV.some((n) => n.key === params.category) ? params.category : 'needs_reply') as EmailCategory | 'all';
+  const messages = useEmailMessages(nav === 'all' ? null : nav, connected);
+  const sync = useSyncEmail();
+  const o = overview.data;
+  const list = messages.data ?? [];
+  const open = list.find((m) => m.gmail_id === params.m) ?? null;
+
+  if (overview.isLoading || !connected) {
+    return (
+      <Screen title="Email" subtitle="Email Agent">
+        {overview.isLoading ? <ActivityIndicator color={PURPLE} />
+          : overview.isError ? <Text style={styles.error}>{errorMessage(overview.error)}</Text>
+          : <View style={{ maxWidth: 560 }}><ConnectGmail reconnect={o?.status === 'needs_reauth'} /></View>}
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen title="Email" subtitle={`Gmail · ${o?.last_sync_at ? `checked ${formatAgo(o.last_sync_at)}` : 'first sync in progress'}`}
+      right={<Chip label={sync.isPending ? 'Checking…' : 'Check now'} icon="refresh" disabled={sync.isPending} onPress={() => sync.mutate()} />}>
+      <View style={desk.layout}>
+        <View style={desk.side} accessibilityRole="tablist">
+          {NAV.map((n) => {
+            const active = n.key === nav;
+            const count = n.key === 'all' ? undefined : o?.counts[n.key];
+            return (
+              <Pressable key={n.key} accessibilityRole="tab" accessibilityState={{ selected: active }}
+                onPress={() => router.setParams({ category: n.key, m: undefined })}
+                style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [desk.sideItem, active && desk.sideActive, hovered && !active && desk.sideHover]}>
+                <Ionicons name={n.icon} size={18} color={active ? PURPLE : colors.body} />
+                <Text style={[desk.sideText, active && { color: colors.fg, fontWeight: '600' }]}>{n.label}</Text>
+                {count !== undefined && <Text style={desk.sideCount}>{count}</Text>}
+              </Pressable>
+            );
+          })}
+          {o?.last_error && <Text style={[styles.error, { paddingHorizontal: 14 }]}>Last check failed: {o.last_error}</Text>}
+        </View>
+
+        <Card style={desk.list}>
+          {messages.isLoading ? (
+            <View style={desk.empty}><ActivityIndicator color={PURPLE} /></View>
+          ) : !list.length ? (
+            <View style={desk.empty}>
+              <Ionicons name="mail-open-outline" size={28} color={PURPLE} />
+              <Text style={text.strong}>Nothing here</Text>
+              <Text style={text.muted}>{nav === 'all' ? 'No email from the last 14 days yet.' : 'Nothing in this group from the last week.'}</Text>
+            </View>
+          ) : list.map((m) => {
+            const active = open?.gmail_id === m.gmail_id;
+            return (
+              <Pressable key={m.gmail_id} accessibilityRole="button" accessibilityState={{ selected: active }}
+                onPress={() => router.setParams({ m: m.gmail_id })}
+                style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [desk.item, hovered && desk.itemHover, active && desk.itemActive]}>
+                <View style={desk.itemTop}>
+                  {m.is_unread && <View style={desk.dot} />}
+                  <Text style={[desk.from, m.is_unread && { fontWeight: '700' }]} numberOfLines={1}>{m.from_name ?? m.from_addr}</Text>
+                  <Text style={text.muted}>{formatAgo(m.received_at)}</Text>
+                </View>
+                <Text style={desk.subject} numberOfLines={1}>{m.subject || '(no subject)'}</Text>
+                <Text style={text.muted} numberOfLines={2}>{m.snippet}</Text>
+              </Pressable>
+            );
+          })}
+        </Card>
+
+        <Card style={desk.reader}>
+          {open ? (
+            <View style={{ gap: 12 }}>
+              <View style={{ gap: 6, paddingHorizontal: 18, paddingTop: 18 }}>
+                <Pill label={TAGS[open.category]} color={PURPLE} bg={AGENTS.email.soft} />
+                <Text style={desk.readerSubject}>{open.subject || '(no subject)'}</Text>
+                <Text style={text.body}>
+                  {open.from_name ?? open.from_addr}{open.from_name && open.from_addr ? ` · ${open.from_addr}` : ''} · {formatAgo(open.received_at)}
+                </Text>
+                <Text style={[text.muted, { marginTop: 4 }]}>{open.snippet}</Text>
+              </View>
+              <View style={{ paddingTop: 4 }}><ThreadPanel key={open.thread_id} message={open} aiEnabled={!!o?.ai_enabled} /></View>
+            </View>
+          ) : (
+            <View style={desk.empty}>
+              <Ionicons name="reader-outline" size={30} color={PURPLE} />
+              <Text style={text.strong}>Select an email</Text>
+              <Text style={text.muted}>Its summary, to-dos and a reply draft appear here. Personal AI Agent never sends email.</Text>
+            </View>
+          )}
+        </Card>
+      </View>
+    </Screen>
+  );
+}
+
+function EmailMobile() {
   const overview = useEmailOverview();
   const [category, setCategory] = useState<EmailCategory | null>('needs_reply');
   const [open, setOpen] = useState<string | null>(null);
@@ -216,4 +328,25 @@ const styles = StyleSheet.create({
   draft: { minHeight: 120, borderRadius: 12, borderWidth: 1, borderColor: '#cbbde3', padding: 12, fontSize: 14, lineHeight: 20, color: colors.fg, backgroundColor: colors.bg },
   ok: { color: colors.accentDark, fontWeight: '600', fontSize: 14, marginTop: 4 },
   error: { color: colors.danger, fontSize: 13 },
+});
+
+const desk = StyleSheet.create({
+  layout: { flexDirection: 'row', gap: 18, alignItems: 'flex-start' },
+  side: { width: 190, gap: 4 },
+  sideItem: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 11, borderRadius: radius.md },
+  sideActive: { backgroundColor: colors.surface },
+  sideHover: { backgroundColor: 'rgba(255,255,255,0.55)' },
+  sideText: { flex: 1, fontSize: 15, color: colors.body },
+  sideCount: { fontSize: 13, color: colors.muted, fontVariant: ['tabular-nums'] },
+  list: { width: 360 },
+  item: { paddingHorizontal: 16, paddingVertical: 13, gap: 3, borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
+  itemHover: { backgroundColor: colors.bg },
+  itemActive: { backgroundColor: AGENTS.email.soft },
+  itemTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: PURPLE },
+  from: { flex: 1, fontSize: 15, fontWeight: '500', color: colors.fg },
+  subject: { fontSize: 14, color: colors.fg },
+  reader: { flex: 1, minHeight: 420 },
+  readerSubject: { fontSize: 22, fontWeight: '600', color: colors.fg, letterSpacing: -0.3 },
+  empty: { alignItems: 'center', gap: 6, paddingVertical: 48, paddingHorizontal: 20 },
 });

@@ -2,6 +2,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Card, Pill, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
+import { useResponsive } from '@/core/responsive';
 import {
   formatDue,
   useApprovals,
@@ -56,45 +57,56 @@ function ApprovalCard({ approval }: { approval: Approval }) {
 }
 
 export default function Approvals() {
+  const { wide } = useResponsive();
   const approvals = useApprovals();
   const reminders = useReminders();
   const cancel = useCancelReminder();
 
   return (
-    <Screen back title="Approvals" subtitle="Nothing runs until you say so">
-      {approvals.isLoading ? (
-        <ActivityIndicator color={colors.accent} />
-      ) : approvals.isError ? (
-        <Text style={styles.error}>{errorMessage(approvals.error)}</Text>
-      ) : approvals.data?.length ? (
-        approvals.data.map((a) => <ApprovalCard key={a.id} approval={a} />)
-      ) : (
-        <Text style={text.muted}>Nothing is waiting for your approval.</Text>
-      )}
+    <Screen width={wide ? 'full' : 'form'} back title="Approvals" subtitle="Nothing runs until you say so">
+      <View style={[styles.columns, !wide && styles.columnsCompact]}>
+        <View style={styles.column}>
+          <SectionTitle>Waiting for your approval</SectionTitle>
+          {approvals.isLoading ? (
+            <ActivityIndicator color={colors.accent} />
+          ) : approvals.isError ? (
+            <Text style={styles.error}>{errorMessage(approvals.error)}</Text>
+          ) : approvals.data?.length ? (
+            approvals.data.map((a) => <ApprovalCard key={a.id} approval={a} />)
+          ) : (
+            <Text style={text.muted}>Nothing is waiting for your approval.</Text>
+          )}
+        </View>
 
-      <SectionTitle>Scheduled reminders</SectionTitle>
-      {reminders.data?.length ? (
-        <Card>
-          {reminders.data.map((r, i) => (
-            <Row key={r.id} last={i === reminders.data.length - 1}>
-              <View style={{ flex: 1 }}>
-                <Text style={text.strong}>{r.title}</Text>
-                <Text style={text.muted}>{formatDue(r.remind_at)}</Text>
-              </View>
-              <View style={{ width: 96 }}>
-                <Button label="Undo" variant="secondary" disabled={cancel.isPending} onPress={() => cancel.mutate(r.id)} />
-              </View>
-            </Row>
-          ))}
-        </Card>
-      ) : (
-        <Text style={text.muted}>No reminders scheduled.</Text>
-      )}
+        <View style={styles.column}>
+          <SectionTitle>Scheduled reminders</SectionTitle>
+          {reminders.data?.length ? (
+            <Card>
+              {reminders.data.map((r, i) => (
+                <Row key={r.id} last={i === reminders.data.length - 1}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={text.strong}>{r.title}</Text>
+                    <Text style={text.muted}>{formatDue(r.remind_at)}</Text>
+                  </View>
+                  <View style={{ width: 96 }}>
+                    <Button label="Undo" variant="secondary" disabled={cancel.isPending} onPress={() => cancel.mutate(r.id)} />
+                  </View>
+                </Row>
+              ))}
+            </Card>
+          ) : (
+            <Text style={text.muted}>No reminders scheduled.</Text>
+          )}
+        </View>
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 20 },
+  columnsCompact: { flexDirection: 'column', alignItems: 'stretch' },
+  column: { flex: 1, minWidth: 0, gap: 12 },
   card: { padding: 14, gap: 8 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { fontSize: 17, fontWeight: '600', color: colors.fg },

@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View
 import { AgentIcon, Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { usePushStatus } from '@/core/push';
+import { useResponsive } from '@/core/responsive';
 import {
   formatTime,
   useNotifications,
@@ -127,6 +128,7 @@ function statusLine(n: NotificationItem): string {
 }
 
 export default function Alerts() {
+  const { wide } = useResponsive();
   const history = useNotifications();
   const prefs = usePreferences();
   const update = useUpdatePreferences();
@@ -136,125 +138,135 @@ export default function Alerts() {
   const p = prefs.data;
 
   return (
-    <Screen back title="Alerts" subtitle="Notification Agent">
-      {history.isLoading ? (
-        <ActivityIndicator color={colors.accent} />
-      ) : history.data?.length ? (
-        <Card>
-          {history.data.slice(0, 8).map((n, i, list) => (
-            <Row key={n.id} last={i === list.length - 1}>
-              <AgentIcon agent={(n.source_agent in AGENTS ? n.source_agent : 'notification') as AgentKey} size={32} />
-              <View style={{ flex: 1 }}>
-                <Text style={text.strong}>{n.title}</Text>
-                <Text style={[text.muted, n.status === 'failed' && { color: colors.danger }]}>{statusLine(n)}</Text>
-              </View>
-              <Text style={styles.time}>{formatTime(n.created_at)}</Text>
-            </Row>
-          ))}
-        </Card>
-      ) : (
-        <Text style={text.muted}>No alerts yet. Approved reminders show up here when they fire.</Text>
-      )}
-
-      <View style={{ flexDirection: 'row' }}>
-        <Button label={test.isPending ? 'Sending…' : 'Send a test alert'} icon="paper-plane-outline"
-          variant="secondary" disabled={test.isPending} onPress={() => test.mutate()} />
-      </View>
-      {test.isError && <Text style={styles.error}>{errorMessage(test.error)}</Text>}
-
-      {push && !push.registered && (
-        <View style={styles.note}>
-          <Ionicons name="information-circle-outline" size={18} color={colors.body} />
-          <Text style={[text.muted, { flex: 1 }]}>Push isn’t set up on this phone: {push.reason}</Text>
-        </View>
-      )}
-
-      <SectionTitle>Channels</SectionTitle>
-      {!p ? (
-        prefs.isError ? <Text style={styles.error}>{errorMessage(prefs.error)}</Text> : <ActivityIndicator color={colors.accent} />
-      ) : (
-        <>
-          <Card>
-            {CHANNELS.map((c) => (
-              <Row key={c.key}>
-                <View style={{ flex: 1 }}>
-                  <Text style={text.strong}>{c.label}</Text>
-                  <Text style={text.muted}>{c.note}</Text>
-                </View>
-                <Switch accessibilityLabel={c.label} value={p[c.key]}
-                  onValueChange={(v) => set({ [c.key]: v })} trackColor={{ true: colors.accent }} />
-              </Row>
-            ))}
-            <WhatsAppSetup prefs={p} />
-          </Card>
-
-          <SectionTitle>What goes where</SectionTitle>
-          <Card>
-            {ROUTED.map((r, i) => {
-              const current = p.routing[r.agent] ?? DEFAULT_ROUTING[r.agent];
-              const toggle = (ch: string) => {
-                const next = current.includes(ch) ? current.filter((c) => c !== ch) : [...current, ch];
-                set({ routing: { ...p.routing, [r.agent]: next } });
-              };
-              return (
-                <View key={r.agent} style={[styles.route, i < ROUTED.length - 1 && styles.divider]}>
-                  <Text style={text.strong}>{r.label}</Text>
-                  <View style={styles.presets}>
-                    {['push', 'email', 'whatsapp'].map((ch) => {
-                      const on = current.includes(ch);
-                      const unavailable = ch === 'whatsapp' && !p.whatsapp_verified;
-                      return (
-                        <Pressable key={ch} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: unavailable }}
-                          disabled={unavailable} onPress={() => toggle(ch)}
-                          style={[styles.preset, on && styles.presetActive, unavailable && { opacity: 0.4 }]}>
-                          <Text style={[styles.presetText, on && { color: '#fff' }]}>{CHANNEL_NAMES[ch]}</Text>
-                        </Pressable>
-                      );
-                    })}
+    <Screen width={wide ? 'full' : 'form'} back title="Alerts" subtitle="Notification Agent">
+      <View style={[styles.columns, !wide && styles.columnsCompact]}>
+        <View style={styles.column}>
+          <SectionTitle>Recent alerts</SectionTitle>
+          {history.isLoading ? (
+            <ActivityIndicator color={colors.accent} />
+          ) : history.data?.length ? (
+            <Card>
+              {history.data.slice(0, 8).map((n, i, list) => (
+                <Row key={n.id} last={i === list.length - 1}>
+                  <AgentIcon agent={(n.source_agent in AGENTS ? n.source_agent : 'notification') as AgentKey} size={32} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={text.strong}>{n.title}</Text>
+                    <Text style={[text.muted, n.status === 'failed' && { color: colors.danger }]}>{statusLine(n)}</Text>
                   </View>
-                </View>
-              );
-            })}
-          </Card>
+                  <Text style={styles.time}>{formatTime(n.created_at)}</Text>
+                </Row>
+              ))}
+            </Card>
+          ) : (
+            <Text style={text.muted}>No alerts yet. Approved reminders show up here when they fire.</Text>
+          )}
 
-          <SectionTitle>Quiet hours</SectionTitle>
-          <Card>
-            <Row last={!p.quiet_hours_enabled}>
-              <Ionicons name="moon-outline" size={20} color={colors.fg} />
-              <View style={{ flex: 1 }}>
-                <Text style={text.strong}>Hold alerts overnight</Text>
-                <Text style={text.muted}>
-                  {p.quiet_hours_enabled ? `${hhmm(p.quiet_start)}–${hhmm(p.quiet_end)}, sent when quiet hours end` : 'Off'}
-                </Text>
-              </View>
-              <Switch accessibilityLabel="Quiet hours" value={p.quiet_hours_enabled}
-                onValueChange={(v) => set({ quiet_hours_enabled: v })} trackColor={{ true: colors.accent }} />
-            </Row>
-            {p.quiet_hours_enabled && (
-              <Row last>
-                <View style={styles.presets}>
-                  {QUIET_PRESETS.map((q) => {
-                    const active = p.quiet_start === q.start && p.quiet_end === q.end;
-                    return (
-                      <Pressable key={q.start} accessibilityRole="button" accessibilityState={{ selected: active }}
-                        onPress={() => set({ quiet_start: q.start, quiet_end: q.end })}
-                        style={[styles.preset, active && styles.presetActive]}>
-                        <Text style={[styles.presetText, active && { color: '#fff' }]}>{hhmm(q.start)}–{hhmm(q.end)}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </Row>
-            )}
-          </Card>
-          {update.isError && <Text style={styles.error}>{errorMessage(update.error)}</Text>}
-        </>
-      )}
+          <View style={{ flexDirection: 'row' }}>
+            <Button label={test.isPending ? 'Sending…' : 'Send a test alert'} icon="paper-plane-outline"
+              variant="secondary" disabled={test.isPending} onPress={() => test.mutate()} />
+          </View>
+          {test.isError && <Text style={styles.error}>{errorMessage(test.error)}</Text>}
+
+          {push && !push.registered && (
+            <View style={styles.note}>
+              <Ionicons name="information-circle-outline" size={18} color={colors.body} />
+              <Text style={[text.muted, { flex: 1 }]}>Push isn’t set up on this phone: {push.reason}</Text>
+            </View>
+          )}
+        </View>
+
+        <View style={styles.column}>
+          <SectionTitle>Channels</SectionTitle>
+          {!p ? (
+            prefs.isError ? <Text style={styles.error}>{errorMessage(prefs.error)}</Text> : <ActivityIndicator color={colors.accent} />
+          ) : (
+            <>
+              <Card>
+                {CHANNELS.map((c) => (
+                  <Row key={c.key}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={text.strong}>{c.label}</Text>
+                      <Text style={text.muted}>{c.note}</Text>
+                    </View>
+                    <Switch accessibilityLabel={c.label} value={p[c.key]}
+                      onValueChange={(v) => set({ [c.key]: v })} trackColor={{ true: colors.accent }} />
+                  </Row>
+                ))}
+                <WhatsAppSetup prefs={p} />
+              </Card>
+
+              <SectionTitle>What goes where</SectionTitle>
+              <Card>
+                {ROUTED.map((r, i) => {
+                  const current = p.routing[r.agent] ?? DEFAULT_ROUTING[r.agent];
+                  const toggle = (ch: string) => {
+                    const next = current.includes(ch) ? current.filter((c) => c !== ch) : [...current, ch];
+                    set({ routing: { ...p.routing, [r.agent]: next } });
+                  };
+                  return (
+                    <View key={r.agent} style={[styles.route, i < ROUTED.length - 1 && styles.divider]}>
+                      <Text style={text.strong}>{r.label}</Text>
+                      <View style={styles.presets}>
+                        {['push', 'email', 'whatsapp'].map((ch) => {
+                          const on = current.includes(ch);
+                          const unavailable = ch === 'whatsapp' && !p.whatsapp_verified;
+                          return (
+                            <Pressable key={ch} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: unavailable }}
+                              disabled={unavailable} onPress={() => toggle(ch)}
+                              style={[styles.preset, on && styles.presetActive, unavailable && { opacity: 0.4 }]}>
+                              <Text style={[styles.presetText, on && { color: '#fff' }]}>{CHANNEL_NAMES[ch]}</Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  );
+                })}
+              </Card>
+
+              <SectionTitle>Quiet hours</SectionTitle>
+              <Card>
+                <Row last={!p.quiet_hours_enabled}>
+                  <Ionicons name="moon-outline" size={20} color={colors.fg} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={text.strong}>Hold alerts overnight</Text>
+                    <Text style={text.muted}>
+                      {p.quiet_hours_enabled ? `${hhmm(p.quiet_start)}–${hhmm(p.quiet_end)}, sent when quiet hours end` : 'Off'}
+                    </Text>
+                  </View>
+                  <Switch accessibilityLabel="Quiet hours" value={p.quiet_hours_enabled}
+                    onValueChange={(v) => set({ quiet_hours_enabled: v })} trackColor={{ true: colors.accent }} />
+                </Row>
+                {p.quiet_hours_enabled && (
+                  <Row last>
+                    <View style={styles.presets}>
+                      {QUIET_PRESETS.map((q) => {
+                        const active = p.quiet_start === q.start && p.quiet_end === q.end;
+                        return (
+                          <Pressable key={q.start} accessibilityRole="button" accessibilityState={{ selected: active }}
+                            onPress={() => set({ quiet_start: q.start, quiet_end: q.end })}
+                            style={[styles.preset, active && styles.presetActive]}>
+                            <Text style={[styles.presetText, active && { color: '#fff' }]}>{hhmm(q.start)}–{hhmm(q.end)}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </Row>
+                )}
+              </Card>
+              {update.isError && <Text style={styles.error}>{errorMessage(update.error)}</Text>}
+            </>
+          )}
+        </View>
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 20 },
+  columnsCompact: { flexDirection: 'column', alignItems: 'stretch' },
+  column: { flex: 1, minWidth: 0, gap: 16 },
   time: { fontSize: 12, color: colors.muted, fontVariant: ['tabular-nums'] },
   note: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

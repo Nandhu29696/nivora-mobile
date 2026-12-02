@@ -23,7 +23,7 @@ export default function ChangePassword() {
 
   if (change.isSuccess) {
     return (
-      <Screen title="Change password" back>
+      <Screen width="form" title="Change password" back>
         <Card style={{ padding: 16, gap: 10 }}>
           <Text style={text.strong} accessibilityRole="alert">Password changed</Text>
           <Text style={text.body}>You’re still signed in here. Every other device has been signed out.</Text>
@@ -34,7 +34,7 @@ export default function ChangePassword() {
   }
 
   return (
-    <Screen title="Change password" back>
+    <Screen width="form" title="Change password" back>
       <Card style={{ padding: 14, gap: 10 }}>
         <PasswordField label="Current password" value={current} onChangeText={setCurrent} />
         <PasswordField label="New password" value={next} onChangeText={setNext} isNew />

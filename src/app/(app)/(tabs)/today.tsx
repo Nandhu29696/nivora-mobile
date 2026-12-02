@@ -1,165 +1,346 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
+import { router, type Href } from 'expo-router';
+import { useState, type ReactNode } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Card, Row, Screen, SectionTitle, go, text } from '@/components/ui';
+import { AssistantBar } from '@/components/assistant-bar';
+import { ProfileButton } from '@/components/profile-menu';
+import { Card, Chip, IconButton, Panel, Row, Screen, SectionTitle, go, text } from '@/components/ui';
+import { useInTopNav } from '@/components/web-shell';
+import { errorMessage } from '@/core/api';
 import { useAuth } from '@/core/auth-store';
-import { formatTime, tripWhen, useAgenda, useApprovals, useBrief, useEmailOverview, useForecast, useNewsFeed, usePlaces, useTaskSummary, useTrips } from '@/core/queries';
+import {
+  formatAgo,
+  formatDue,
+  formatTime,
+  formatTripDates,
+  tripWhen,
+  useAgenda,
+  useApprovals,
+  useBrief,
+  useDecide,
+  useEmailOverview,
+  useForecast,
+  useNewsFeed,
+  usePlaces,
+  useProposeReminder,
+  useSetTaskDone,
+  useTasks,
+  useTrips,
+  type Approval,
+  type Task,
+} from '@/core/queries';
+import { greeting, useResponsive } from '@/core/responsive';
+import { AGENTS, colors, radius, type AgentKey, type IconName } from '@/core/theme';
 import { weatherIcon } from '@/core/weather-icons';
-import { AGENTS, colors, type AgentKey } from '@/core/theme';
 
-export default function Today() {
-  const user = useAuth((s) => s.user);
-  const date = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-  const agenda = useAgenda();
-  const summary = useTaskSummary();
+// ---------- shared item card ----------
+
+function ItemCard({ icon, iconColor, iconBg, title, meta, onOpen, openLabel, children }: {
+  icon: IconName;
+  iconColor: string;
+  iconBg: string;
+  title: string;
+  meta?: string;
+  onOpen?: () => void;
+  openLabel?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <Card style={styles.item}>
+      <View style={styles.itemBody}>
+        <View style={styles.itemTop}>
+          <View style={[styles.itemIcon, { backgroundColor: iconBg }]}>
+            <Ionicons name={icon} size={22} color={iconColor} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.itemTitle} numberOfLines={2}>{title}</Text>
+            {!!meta && <Text style={styles.itemMeta} numberOfLines={1}>{meta}</Text>}
+          </View>
+          {onOpen && <IconButton label={openLabel ?? `Open ${title}`} onPress={onOpen} />}
+        </View>
+        {children && <View style={styles.chips}>{children}</View>}
+      </View>
+    </Card>
+  );
+}
+
+function Empty({ icon, title, body }: { icon: IconName; title: string; body: string }) {
+  return (
+    <View style={styles.empty}>
+      <View style={styles.emptyIcon}><Ionicons name={icon} size={24} color={colors.accent} /></View>
+      <Text style={text.strong}>{title}</Text>
+      <Text style={[text.muted, { textAlign: 'center' }]}>{body}</Text>
+    </View>
+  );
+}
+
+// ---------- Actions ----------
+
+function TaskItem({ task }: { task: Task }) {
+  const done = useSetTaskDone();
+  const remind = useProposeReminder();
+  const agent = (task.source_agent in AGENTS ? task.source_agent : 'task') as AgentKey;
+  const overdue = !!task.due_at && new Date(task.due_at) < new Date();
+  const meta = [task.due_at ? (overdue ? `Overdue · ${formatDue(task.due_at)}` : formatDue(task.due_at)) : 'No date',
+    agent !== 'task' ? `from ${AGENTS[agent].short}` : null, task.priority === 'high' ? 'High priority' : null]
+    .filter(Boolean).join(' · ');
+  return (
+    <ItemCard icon={AGENTS[agent].icon} iconColor={overdue ? colors.danger : AGENTS[agent].color}
+      iconBg={overdue ? colors.dangerSoft : AGENTS[agent].soft} title={task.title} meta={meta}
+      onOpen={go('/tasks')} openLabel={`Open tasks: ${task.title}`}>
+      <Chip label="Mark as complete" icon="checkmark" disabled={done.isPending}
+        onPress={() => done.mutate({ id: task.id, done: true })} />
+      {remind.isSuccess ? (
+        <Chip label="Reminder sent for approval" icon="time-outline" tone="accent" onPress={go('/approvals')} />
+      ) : (
+        <Chip label="Remind me" icon="notifications-outline" disabled={remind.isPending}
+          onPress={() => remind.mutate({ taskId: task.id })} />
+      )}
+    </ItemCard>
+  );
+}
+
+function ApprovalItem({ approval }: { approval: Approval }) {
+  const decide = useDecide();
+  const agent = (approval.agent in AGENTS ? approval.agent : 'notification') as AgentKey;
+  return (
+    <ItemCard icon="shield-checkmark-outline" iconColor={colors.warn} iconBg={colors.warnSoft}
+      title={approval.summary} meta={`${AGENTS[agent].title} · waiting for your OK`}
+      onOpen={go('/approvals')} openLabel="Open approvals">
+      <Chip label="Approve" icon="checkmark" tone="accent" disabled={decide.isPending}
+        onPress={() => decide.mutate({ approval, decision: 'approve' })} />
+      <Chip label="Reject" icon="close" disabled={decide.isPending}
+        onPress={() => decide.mutate({ approval, decision: 'reject' })} />
+    </ItemCard>
+  );
+}
+
+function ActionsPanel({ style }: { style?: StyleProp<ViewStyle> }) {
+  const today = useTasks('today');
+  const overdue = useTasks('overdue');
   const approvals = useApprovals();
-  const places = usePlaces();
-  const hasPlace = !!places.data?.length;
-  const forecast = useForecast(null, hasPlace);
-  const email = useEmailOverview();
-  const newsFeed = useNewsFeed(null);
-  const trips = useTrips();
-  const brief = useBrief();
-  const nextTrip = trips.data?.find((t) => t.state !== 'past');
-  const s = summary.data;
-  const stories = newsFeed.data ?? [];
-  const e = email.data;
-  const TILES = [
-    { agent: 'task' as AgentKey, big: s ? `${s.today_open} due` : '–', small: s ? `${s.overdue} overdue` : 'Loading' },
-    e?.status === 'active'
-      ? { agent: 'email' as AgentKey, big: `${e.counts.needs_reply} to reply`, small: `${e.counts.bills} bills this week` }
-      : { agent: 'email' as AgentKey, big: e?.status === 'needs_reauth' ? 'Reconnect' : 'Connect', small: 'Gmail' },
-    { agent: 'news' as AgentKey, big: stories.length ? `${Math.min(stories.length, 30)} stories` : 'No news yet',
-      small: stories[0]?.reason ?? (stories.length ? 'Picked for you' : 'Checked every 30 min') },
-    nextTrip
-      ? { agent: 'travel' as AgentKey, big: nextTrip.city, small: tripWhen(nextTrip) }
-      : { agent: 'travel' as AgentKey, big: 'Plan a trip', small: 'Nothing planned' },
-  ];
-  const fc = forecast.data;
-  const warning = fc?.warnings[0];
-  // Today's schedule: open tasks due today and upcoming reminders, by time.
-  const items = [
-    ...(agenda.data?.today ?? []).filter((t) => t.status === 'open' && t.due_at)
-      .map((t) => ({ key: t.id, at: t.due_at as string, title: t.title, note: t.priority === 'high' ? 'Task · high priority' : 'Task' })),
-    ...(agenda.data?.reminders ?? [])
-      .filter((r) => new Date(r.remind_at).toDateString() === new Date().toDateString())
-      .map((r) => ({ key: r.id, at: r.remind_at, title: r.title, note: 'Reminder' })),
-    ...(agenda.data?.events ?? []).filter((e) => !e.all_day)
-      .map((e) => ({ key: `event-${e.id}`, at: new Date(e.start).toISOString(), title: e.title, note: e.location ? `Calendar · ${e.location}` : 'Calendar' })),
-  ].sort((a, b) => a.at.localeCompare(b.at));
-  const allDay = (agenda.data?.events ?? []).filter((e) => e.all_day);
-  const calendar = agenda.data?.calendar_status;
+  const tasks = [...(overdue.data ?? []), ...(today.data ?? [])].filter((t) => t.status === 'open');
+  const waiting = approvals.data ?? [];
+  const count = tasks.length + waiting.length;
+  const loading = today.isLoading || overdue.isLoading || approvals.isLoading;
+  const shownApprovals = waiting.slice(0, 2);
 
   return (
-    <Screen
-      subtitle={date}
-      title={`Good morning, ${user?.display_name ?? 'there'}`}
-      right={
-        <Pressable accessibilityRole="button" accessibilityLabel="Alerts" onPress={go('/alerts')} style={styles.bell}>
-          <Ionicons name="notifications-outline" size={22} color={colors.fg} />
-        </Pressable>
-      }
-    >
-      {brief.data && (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Morning brief: ${brief.data.headline}`}
-          onPress={go('/brief')} style={styles.brief}>
-          <Ionicons name="sunny-outline" size={22} color={colors.accentDark} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.briefSmall}>Morning brief</Text>
-            <Text style={styles.briefBig}>{brief.data.headline}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.accentDark} />
-        </Pressable>
+    <Panel style={style} title="Actions"
+      subtitle={loading ? 'Loading…' : count ? `${count} ${count === 1 ? 'thing' : 'things'} to do` : 'All clear'}
+      actions={<>
+        <IconButton icon="add" label="Add a task" tone="surface" onPress={go('/tasks')} />
+        <IconButton label="Open tasks" tone="surface" onPress={go('/tasks')} />
+      </>}>
+      {loading ? <ActivityIndicator color={colors.accent} /> : count === 0 ? (
+        <Empty icon="checkmark-done-outline" title="You’re all clear" body="Nothing due or waiting for you. Add a task, or ask for help above." />
+      ) : (
+        <>
+          {shownApprovals.map((a) => <ApprovalItem key={a.id} approval={a} />)}
+          {tasks.slice(0, 4 - shownApprovals.length).map((t) => <TaskItem key={t.id} task={t} />)}
+        </>
       )}
+      <View style={styles.chips}>
+        <Chip label="View all" icon="list-outline" onPress={go('/tasks')} />
+        <Chip label="Morning brief" icon="sparkles-outline" onPress={go('/brief')} />
+      </View>
+    </Panel>
+  );
+}
 
-      <Pressable accessibilityRole="button" onPress={go('/weather')} style={styles.weather}>
-        <Ionicons name={fc ? weatherIcon(fc.current.weather_code) : 'partly-sunny-outline'} size={40} color="#fff" />
-        <View style={{ flex: 1 }}>
-          {!hasPlace ? (
-            <>
-              <Text style={styles.wBig}>Add a place for weather</Text>
-              <Text style={styles.wSmall}>Get warnings for rain, wind, snow and ice</Text>
-            </>
-          ) : fc ? (
-            <>
-              <Text style={styles.wSmall}>{fc.place.label} · Weather Agent</Text>
-              <Text style={styles.wBig}>{Math.round(fc.current.temperature)}° · {fc.current.summary}</Text>
-              <Text style={styles.wSmall}>{warning ? warning.title : `Rain chance ${fc.current.rain_probability}% this hour`}</Text>
-            </>
-          ) : (
-            <Text style={styles.wSmall}>{forecast.isError ? 'Forecast unavailable right now' : 'Loading forecast…'}</Text>
-          )}
-        </View>
-      </Pressable>
+// ---------- For you ----------
 
-      <SectionTitle>From your agents</SectionTitle>
-      <View style={styles.grid}>
-        {TILES.map((t) => (
-          <Pressable key={t.agent} accessibilityRole="button" onPress={() => router.push(AGENTS[t.agent].href)} style={styles.tile}>
-            <Text style={[styles.tileLabel, { color: AGENTS[t.agent].color }]}>{AGENTS[t.agent].short}</Text>
-            <Text style={text.big}>{t.big}</Text>
-            <Text style={text.muted}>{t.small}</Text>
+const TABS = ['Recent', 'News', 'Weather', 'Travel', 'Email'] as const;
+type Tab = (typeof TABS)[number];
+
+function ForYouPanel({ style }: { style?: StyleProp<ViewStyle> }) {
+  const [tab, setTab] = useState<Tab>('Recent');
+  const brief = useBrief();
+  const news = useNewsFeed(null);
+  const places = usePlaces();
+  const forecast = useForecast(null, !!places.data?.length);
+  const trips = useTrips();
+  const email = useEmailOverview();
+  const stories = news.data ?? [];
+  const fc = forecast.data;
+  const upcoming = (trips.data ?? []).filter((t) => t.state !== 'past');
+  const e = email.data;
+  const openStory = (url?: string) => (url ? () => { WebBrowser.openBrowserAsync(url); } : go('/news'));
+
+  const weatherCard = !places.data?.length ? (
+    <ItemCard icon="partly-sunny-outline" iconColor={AGENTS.weather.color} iconBg={AGENTS.weather.soft}
+      title="Add a place for weather" meta="Forecasts and warnings for rain, wind, snow and ice" onOpen={go('/weather')} />
+  ) : fc ? (
+    <ItemCard icon={weatherIcon(fc.current.weather_code)} iconColor={AGENTS.weather.color} iconBg={AGENTS.weather.soft}
+      title={`${Math.round(fc.current.temperature)}° · ${fc.current.summary} in ${fc.place.label}`}
+      meta={fc.warnings[0]?.title ?? `Rain chance ${fc.current.rain_probability}% this hour`} onOpen={go('/weather')} />
+  ) : null;
+
+  const emailCard = e?.status === 'active' ? (
+    <ItemCard icon="mail-outline" iconColor={AGENTS.email.color} iconBg={AGENTS.email.soft}
+      title={`${e.counts.needs_reply} ${e.counts.needs_reply === 1 ? 'email needs' : 'emails need'} a reply`}
+      meta={`${e.counts.bills} bills · ${e.counts.updates} updates this week`} onOpen={go('/email')} />
+  ) : (
+    <ItemCard icon="mail-outline" iconColor={AGENTS.email.color} iconBg={AGENTS.email.soft}
+      title={e?.status === 'needs_reauth' ? 'Reconnect Gmail' : 'Connect Gmail'}
+      meta="Sort, summarise and draft replies. It never sends." onOpen={go('/settings')} />
+  );
+
+  const tripCards = upcoming.length ? upcoming.slice(0, 3).map((t) => (
+    <ItemCard key={t.id} icon="airplane-outline" iconColor={AGENTS.travel.color} iconBg={AGENTS.travel.soft}
+      title={`${t.city} · ${tripWhen(t)}`} meta={formatTripDates(t.start_date, t.end_date)}
+      onOpen={() => router.push(`/trip/${t.id}` as Href)} />
+  )) : [
+    <ItemCard key="plan" icon="airplane-outline" iconColor={AGENTS.travel.color} iconBg={AGENTS.travel.soft}
+      title="Plan a trip" meta="Budget estimate, day plan, forecast and packing list" onOpen={go('/trip/new')} />,
+  ];
+
+  const newsCards = (n: number) => stories.slice(0, n).map((st) => (
+    <ItemCard key={st.id} icon="newspaper-outline" iconColor={AGENTS.news.color} iconBg={AGENTS.news.soft}
+      title={st.title} meta={`${st.sources[0]?.name ?? 'News'} · ${formatAgo(st.published_at)}`}
+      onOpen={openStory(st.sources[0]?.url)} openLabel={`Read: ${st.title}`} />
+  ));
+
+  let body: ReactNode;
+  if (tab === 'Recent') {
+    body = (
+      <>
+        {brief.data && (
+          <ItemCard icon="sparkles-outline" iconColor={colors.accentDark} iconBg={colors.accentSoft}
+            title={brief.data.headline} meta={brief.data.sent ? 'Your morning brief' : 'Your brief so far today'} onOpen={go('/brief')} />
+        )}
+        {weatherCard}
+        {newsCards(1)}
+        {tripCards[0]}
+      </>
+    );
+  } else if (tab === 'News') {
+    body = news.isError ? <Text style={styles.error}>{errorMessage(news.error)}</Text>
+      : stories.length ? newsCards(5) : <Empty icon="newspaper-outline" title="No stories yet" body="The news is checked every 30 minutes." />;
+  } else if (tab === 'Weather') {
+    body = (
+      <>
+        {weatherCard}
+        {fc?.daily.slice(1, 4).map((d) => (
+          <ItemCard key={d.date} icon={weatherIcon(d.weather_code)} iconColor={AGENTS.weather.color} iconBg={AGENTS.weather.soft}
+            title={`${new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long' })} · ${d.summary}`}
+            meta={`${Math.round(d.temp_max)}° / ${Math.round(d.temp_min)}° · ${d.precipitation_probability}% rain`} />
+        ))}
+      </>
+    );
+  } else if (tab === 'Travel') {
+    body = <>{tripCards}</>;
+  } else {
+    body = emailCard;
+  }
+
+  return (
+    <Panel style={style} title="For you" subtitle="What’s going on around you"
+      actions={<IconButton label="Open your agents" tone="surface" onPress={go('/dashboard')} />}>
+      <View style={styles.tabs} accessibilityRole="tablist">
+        {TABS.map((t) => (
+          <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} onPress={() => setTab(t)}
+            style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.tab, tab === t && styles.tabActive, hovered && tab !== t && { opacity: 0.7 }]}>
+            <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>{t}</Text>
           </Pressable>
         ))}
       </View>
+      {body}
+    </Panel>
+  );
+}
 
-      {!!approvals.data?.length && (
-        <Pressable accessibilityRole="button" onPress={go('/approvals')} style={styles.approvals}>
-          <Ionicons name="shield-checkmark-outline" size={20} color="#5c4400" />
-          <Text style={styles.approvalsText}>{approvals.data.length} waiting for your OK</Text>
-          <Ionicons name="chevron-forward" size={18} color="#5c4400" />
-        </Pressable>
+// ---------- screen ----------
+
+export default function Today() {
+  const user = useAuth((s) => s.user);
+  const { wide } = useResponsive();
+  const inTopNav = useInTopNav();
+  const agenda = useAgenda();
+  const date = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const firstName = (user?.display_name ?? '').split(' ')[0] || 'there';
+
+  const schedule = [
+    ...(agenda.data?.reminders ?? [])
+      .filter((r) => new Date(r.remind_at).toDateString() === new Date().toDateString())
+      .map((r) => ({ key: r.id, at: r.remind_at, title: r.title, note: 'Reminder' })),
+    ...(agenda.data?.events ?? []).filter((ev) => !ev.all_day)
+      .map((ev) => ({ key: `event-${ev.id}`, at: new Date(ev.start).toISOString(), title: ev.title, note: ev.location ? `Calendar · ${ev.location}` : 'Calendar' })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+  const calendar = agenda.data?.calendar_status;
+  const connectCalendar = calendar === 'not_connected' || calendar === 'needs_reauth';
+
+  return (
+    <Screen>
+      {!inTopNav && (
+        <View style={styles.phoneTop}>
+          <View style={{ flex: 1 }}><AssistantBar compact /></View>
+          <ProfileButton size={48} />
+        </View>
       )}
 
-      {(calendar === 'not_connected' || calendar === 'needs_reauth') && (
-        <Pressable accessibilityRole="button" onPress={go('/settings')} style={styles.connect}>
-          <Ionicons name="calendar-outline" size={20} color={colors.accentDark} />
-          <Text style={styles.connectText}>
-            {calendar === 'needs_reauth' ? 'Reconnect Google Calendar to see your events' : 'Connect Google Calendar to see your events here'}
-          </Text>
-          <Ionicons name="chevron-forward" size={18} color={colors.accentDark} />
-        </Pressable>
-      )}
+      <View style={[styles.hello, wide && { marginTop: 8, marginBottom: 8 }]}>
+        <Text style={styles.date}>{date}</Text>
+        <Text style={[styles.greeting, wide && styles.greetingWide]}>{greeting()}, {firstName}</Text>
+      </View>
 
-      <SectionTitle>Next up</SectionTitle>
-      {allDay.map((e) => (
-        <Text key={e.id} style={text.muted}>All day: {e.title}</Text>
-      ))}
-      {calendar === 'error' && <Text style={[text.muted, { color: colors.danger }]}>Couldn’t load your calendar right now.</Text>}
-      {items.length ? (
-        <Card>
-          {items.map((item, i) => (
-            <Row key={item.key} last={i === items.length - 1}>
-              <Text style={[styles.time, new Date(item.at) < new Date() && { color: colors.danger }]}>{formatTime(item.at)}</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={text.strong}>{item.title}</Text>
-                <Text style={text.muted}>{item.note}</Text>
-              </View>
-            </Row>
-          ))}
-        </Card>
-      ) : (
-        <Text style={text.muted}>{agenda.isLoading ? 'Loading your day…' : 'Nothing else scheduled today.'}</Text>
+      <View style={wide ? styles.panelsRow : styles.panelsColumn}>
+        <ActionsPanel style={wide ? { flex: 1 } : undefined} />
+        <ForYouPanel style={wide ? { flex: 1 } : undefined} />
+      </View>
+
+      {(schedule.length > 0 || connectCalendar) && (
+        <>
+          <SectionTitle>Today’s schedule</SectionTitle>
+          {schedule.length > 0 && (
+            <Card>
+              {schedule.map((it, i) => (
+                <Row key={it.key} last={i === schedule.length - 1}>
+                  <Text style={styles.time}>{formatTime(it.at)}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={text.strong}>{it.title}</Text>
+                    <Text style={text.muted}>{it.note}</Text>
+                  </View>
+                </Row>
+              ))}
+            </Card>
+          )}
+          {connectCalendar && (
+            <View style={{ flexDirection: 'row' }}>
+              <Chip icon="calendar-outline" tone="accent" onPress={go('/settings')}
+                label={calendar === 'needs_reauth' ? 'Reconnect Google Calendar' : 'Connect Google Calendar to see your events'} />
+            </View>
+          )}
+        </>
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  brief: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, backgroundColor: colors.accentSoft },
-  briefSmall: { fontSize: 12, fontWeight: '700', color: colors.accentDark, textTransform: 'uppercase', letterSpacing: 0.6 },
-  briefBig: { fontSize: 15, fontWeight: '600', color: colors.fg, lineHeight: 20 },
-  bell: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  weather: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 16, backgroundColor: '#2a5a80' },
-  wSmall: { color: '#dbe7f1', fontSize: 13 },
-  wBig: { color: '#fff', fontSize: 17, fontWeight: '700' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { width: '48%', gap: 4, padding: 12, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
-  tileLabel: { fontSize: 12, fontWeight: '700' },
-  approvals: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14, backgroundColor: colors.warnSoft },
-  approvalsText: { flex: 1, fontSize: 15, fontWeight: '600', color: '#5c4400' },
-  connect: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14, backgroundColor: colors.accentSoft },
-  connectText: { flex: 1, fontSize: 14, fontWeight: '600', color: colors.accentDark },
-  time: { width: 52, fontSize: 13, color: colors.muted, fontVariant: ['tabular-nums'] },
+  phoneTop: { flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 20 },
+  hello: { gap: 4, marginTop: 4 },
+  date: { fontSize: 15, color: colors.muted },
+  greeting: { fontSize: 32, fontWeight: '400', color: colors.fg, letterSpacing: -1, lineHeight: 38 },
+  greetingWide: { fontSize: 46, lineHeight: 54, letterSpacing: -1.6 },
+  panelsRow: { flexDirection: 'row', gap: 24, alignItems: 'flex-start' },
+  panelsColumn: { gap: 18 },
+  item: {},
+  itemBody: { padding: 16, gap: 14 },
+  itemTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  itemIcon: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  itemTitle: { fontSize: 17, fontWeight: '500', color: colors.fg, letterSpacing: -0.2, lineHeight: 22 },
+  itemMeta: { fontSize: 14, color: colors.body },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  tab: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: radius.pill },
+  tabActive: { backgroundColor: colors.surface },
+  tabText: { fontSize: 15, color: colors.body, fontWeight: '500' },
+  tabTextActive: { color: colors.fg },
+  empty: { alignItems: 'center', gap: 6, paddingVertical: 24, paddingHorizontal: 12 },
+  emptyIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  time: { width: 54, fontSize: 13, color: colors.muted, fontVariant: ['tabular-nums'] },
+  error: { color: colors.danger, fontSize: 13 },
 });

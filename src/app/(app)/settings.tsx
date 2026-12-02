@@ -1,62 +1,99 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Card, Pill, Row, Screen, SectionTitle, go, text } from '@/components/ui';
+import { Button, Card, Row, Screen, SectionTitle, go, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { useAuth } from '@/core/auth-store';
 import { connectGoogle } from '@/core/connect';
 import { useAccount, useDisconnect, useEmailExport, useIntegrations, type Integration } from '@/core/queries';
-import { colors, type IconName } from '@/core/theme';
+import { useResponsive } from '@/core/responsive';
+import { colors, radius, type IconName } from '@/core/theme';
 
-const STATUS: Record<Integration['status'], { label: string; color: string; bg: string }> = {
-  active: { label: 'Connected', color: colors.accentDark, bg: colors.accentSoft },
-  needs_reauth: { label: 'Reconnect', color: '#8a3220', bg: colors.dangerSoft },
-  not_connected: { label: 'Not connected', color: colors.body, bg: colors.lineSoft },
-  not_configured: { label: 'Unavailable', color: colors.muted, bg: colors.lineSoft },
+const STATUS: Record<Integration['status'], { label: string; color: string; bg: string; dot: string }> = {
+  active: { label: 'Connected', color: colors.accentDark, bg: colors.accentSoft, dot: colors.accent },
+  needs_reauth: { label: 'Reconnect', color: '#8a3220', bg: colors.dangerSoft, dot: colors.danger },
+  not_connected: { label: 'Not connected', color: colors.body, bg: colors.lineSoft, dot: colors.muted },
+  not_configured: { label: 'Unavailable', color: colors.muted, bg: colors.lineSoft, dot: colors.muted },
 };
 
-const META: Record<Integration['service'], { title: string; icon: IconName; active: string; idle: string }> = {
+const META: Record<Integration['service'], {
+  title: string;
+  icon: IconName;
+  active: string;
+  idle: string;
+  accent: string;
+  soft: string;
+  access: string;
+}> = {
   calendar: {
     title: 'Google Calendar', icon: 'calendar-outline',
     active: "Today's events appear in your schedule. Personal AI Agent only reads events and never changes your calendar.",
     idle: 'See your calendar events next to your tasks. Read-only: Personal AI Agent never changes your calendar.',
+    accent: '#0e7a6c', soft: '#e1f3ee', access: 'Read-only calendar access',
   },
   gmail: {
     title: 'Gmail', icon: 'mail-outline',
     active: 'Personal AI Agent sorts and summarises your email and drafts replies. Drafts are saved only when you approve. It never sends.',
     idle: 'Sort, summarise and draft replies to your email. Personal AI Agent never sends email.',
+    accent: '#65459b', soft: '#eee8f8', access: 'Reads email; drafts only with approval',
   },
 };
 
-function ServiceConnection({ item }: { item: Integration }) {
+function ServiceConnection({
+  item,
+  ownerEmail,
+  wide,
+}: {
+  item: Integration;
+  ownerEmail: string | null;
+  wide?: boolean;
+}) {
   const meta = META[item.service];
   const qc = useQueryClient();
   const disconnect = useDisconnect();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const s = STATUS[item.status];
+  const [messageOk, setMessageOk] = useState(false);
+  const setupIssue = item.status === 'active' ? item.last_error : null;
+  const accountMismatch = !!item.connected_email && !!ownerEmail
+    && item.connected_email.toLowerCase() !== ownerEmail.toLowerCase();
+  const s = setupIssue
+    ? { label: 'Attention', color: colors.warn, bg: colors.warnSoft, dot: colors.warn }
+    : STATUS[item.status];
+  const notice = disconnect.isError
+    ? errorMessage(disconnect.error)
+    : setupIssue ?? message;
+  const noticeOk = messageOk && !disconnect.isError && !setupIssue;
 
   const connect = async () => {
     setBusy(true);
     setMessage(null);
     const outcome = await connectGoogle(item.service);
     setMessage(outcome.message);
+    setMessageOk(outcome.ok);
     await Promise.all(['integrations', 'agenda', 'email'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
     setBusy(false);
   };
 
   return (
-    <Card style={{ padding: 14, gap: 10 }}>
-      <View style={styles.between}>
-        <View style={styles.titleRow}>
-          <Ionicons name={meta.icon} size={22} color={colors.fg} />
-          <Text style={text.strong}>{meta.title}</Text>
+    <Card style={[styles.connectionCard, wide && styles.connectionCardWide]}>
+      <View style={styles.connectionTop}>
+        <View style={[styles.serviceIcon, { backgroundColor: meta.soft }]}>
+          <Ionicons name={meta.icon} size={23} color={meta.accent} />
         </View>
-        <Pill label={s.label} color={s.color} bg={s.bg} />
+        <View style={styles.connectionTitle}>
+          <Text style={styles.connectionName}>{meta.title}</Text>
+          <Text style={styles.connectionProvider}>Google account</Text>
+        </View>
+        <View style={[styles.statusBadge, { backgroundColor: s.bg }]}>
+          <View style={[styles.statusDot, { backgroundColor: s.dot }]} />
+          <Text style={[styles.statusText, { color: s.color }]}>{s.label}</Text>
+        </View>
       </View>
-      <Text style={text.body}>
+      <Text style={styles.connectionDescription}>
         {item.status === 'active'
           ? meta.active
           : item.status === 'needs_reauth'
@@ -65,20 +102,115 @@ function ServiceConnection({ item }: { item: Integration }) {
               ? "This server isn't set up for Google connections yet (see the README)."
               : meta.idle}
       </Text>
-      {message && <Text style={[text.muted, { color: message.includes('connected') ? colors.accentDark : colors.danger }]}>{message}</Text>}
-      {disconnect.isError && <Text style={styles.error}>{errorMessage(disconnect.error)}</Text>}
+      {item.status === 'active' && (
+        <View style={[
+          styles.accountIdentity,
+          accountMismatch ? styles.accountMismatch : styles.accessNote,
+        ]}>
+          <Ionicons
+              name={accountMismatch ? 'swap-horizontal-outline' : 'person-circle-outline'}
+              size={17}
+              color={accountMismatch ? colors.warn : meta.accent}
+          />
+          <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[styles.accountLabel, { color: accountMismatch ? colors.warn : meta.accent }]}>
+                {item.connected_email ? `Connected as ${item.connected_email}` : 'Google account not identified'}
+              </Text>
+              {accountMismatch ? (
+                <Text style={[styles.accountDetail, { color: colors.warn }]}>
+                  Signed in as {ownerEmail}. For consistency, connect this account instead.
+                </Text>
+              ) : !item.connected_email ? (
+                <Text style={styles.accountDetail}>
+                  Reconnect once to identify the Google account.
+                </Text>
+              ) : null}
+          </View>
+        </View>
+      )}
+      <View style={styles.accessNote}>
+        <Ionicons name={item.service === 'calendar' ? 'eye-outline' : 'shield-checkmark-outline'}
+          size={16} color={meta.accent} />
+        <Text style={[styles.accessText, { color: meta.accent }]}>{meta.access}</Text>
+      </View>
+      {notice && (
+        <View style={[
+          styles.connectionMessage,
+          noticeOk ? styles.connectionSuccess : styles.connectionError,
+        ]}>
+          <Ionicons
+              name={noticeOk ? 'checkmark-circle-outline' : 'alert-circle-outline'}
+              size={18}
+              color={noticeOk ? colors.accentDark : colors.danger}
+          />
+          <Text style={[
+              styles.connectionMessageText,
+              { color: noticeOk ? colors.accentDark : colors.danger },
+          ]}>
+              {notice}
+          </Text>
+        </View>
+      )}
       {item.status !== 'not_configured' && (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={styles.connectionActions}>
           {item.status === 'active' ? (
-            <Button label="Disconnect" variant="secondary" disabled={disconnect.isPending}
-              onPress={() => disconnect.mutate(item.service)} />
+            <>
+              {(!item.connected_email || accountMismatch) && (
+                <Button
+                  label={busy ? 'Opening Google…' : accountMismatch ? 'Switch account' : 'Verify account'}
+                  icon={busy ? undefined : 'logo-google'}
+                  color={meta.accent}
+                  disabled={busy || disconnect.isPending}
+                  onPress={connect}
+                />
+              )}
+              <Button label={disconnect.isPending ? 'Disconnecting…' : 'Disconnect'}
+                variant="secondary" icon="link-outline" disabled={disconnect.isPending || busy}
+                onPress={() => disconnect.mutate(item.service)} />
+            </>
           ) : (
-            <Button label={busy ? 'Opening Google…' : item.status === 'needs_reauth' ? 'Reconnect' : 'Connect'}
-              icon="logo-google" disabled={busy} onPress={connect} />
+              <Button
+                label={busy ? 'Opening Google…' : item.status === 'needs_reauth' ? 'Reconnect' : 'Connect Google'}
+                icon={busy ? undefined : 'logo-google'}
+                color={meta.accent}
+                disabled={busy}
+                onPress={connect}
+              />
           )}
         </View>
       )}
     </Card>
+  );
+}
+
+function ConnectionsList({
+  items,
+  ownerEmail,
+  wide = false,
+}: {
+  items: Integration[];
+  ownerEmail: string | null;
+  wide?: boolean;
+}) {
+  return (
+    <>
+      <View style={styles.connectionsIntro}>
+        <View style={styles.connectionsIntroIcon}>
+          <Ionicons name="shield-checkmark-outline" size={18} color={colors.accentDark} />
+        </View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={styles.connectionsIntroTitle}>Your services, connected securely</Text>
+          <Text style={text.muted}>
+            Signed in as {ownerEmail ?? 'your account'}. We recommend connecting Google with the same email.
+          </Text>
+        </View>
+      </View>
+      <View style={[styles.connectionsGrid, wide && styles.connectionsGridWide]}>
+        {items.map((item) => (
+          <ServiceConnection key={item.service} item={item} ownerEmail={ownerEmail} wide={wide} />
+        ))}
+      </View>
+    </>
   );
 }
 
@@ -88,12 +220,18 @@ function AccountSection() {
   const signOutEverywhere = useAuth((s) => s.signOutEverywhere);
   const [error, setError] = useState<string | null>(null);
 
-  const confirmSignOutAll = () =>
-    Alert.alert('Sign out everywhere?', 'Every device signed in to your account, including this one, is signed out.', [
+  const confirmSignOutAll = () => {
+    const go = () => signOutEverywhere().catch((e) => setError(errorMessage(e)));
+    const message = 'Every device signed in to your account, including this one, is signed out.';
+    if (Platform.OS === 'web') {
+      if (globalThis.confirm?.(`Sign out everywhere?\n\n${message}`)) go();
+      return;
+    }
+    Alert.alert('Sign out everywhere?', message, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign out everywhere', style: 'destructive',
-        onPress: () => signOutEverywhere().catch((e) => setError(errorMessage(e))) },
+      { text: 'Sign out everywhere', style: 'destructive', onPress: go },
     ]);
+  };
 
   return (
     <>
@@ -139,11 +277,112 @@ function AccountSection() {
 }
 
 export default function Settings() {
+  // Wide web windows get a section menu; phones and narrow windows keep this layout.
+  const { wide } = useResponsive();
+  return wide ? <SettingsDesktop /> : <SettingsMobile />;
+}
+
+const SECTIONS: { key: string; label: string; icon: IconName }[] = [
+  { key: 'profile', label: 'Profile', icon: 'person-circle-outline' },
+  { key: 'connections', label: 'Connections', icon: 'link-outline' },
+  { key: 'assistant', label: 'Assistant', icon: 'sparkles-outline' },
+  { key: 'alerts', label: 'Alerts', icon: 'notifications-outline' },
+  { key: 'account', label: 'Account and privacy', icon: 'shield-checkmark-outline' },
+];
+
+function LinkRow({ icon, title, note, onPress, last }: { icon: IconName; title: string; note?: string; onPress: () => void; last?: boolean }) {
+  return (
+    <Row last={last} onPress={onPress}>
+      <Ionicons name={icon} size={20} color={colors.fg} />
+      <View style={{ flex: 1 }}>
+        <Text style={text.strong}>{title}</Text>
+        {note && <Text style={text.muted}>{note}</Text>}
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+    </Row>
+  );
+}
+
+function SettingsDesktop() {
+  const params = useLocalSearchParams<{ section?: string }>();
+  const section = SECTIONS.some((x) => x.key === params.section) ? params.section! : 'profile';
+  const { user, signOut } = useAuth();
+  const integrations = useIntegrations();
+
+  let body;
+  if (section === 'profile') {
+    body = (
+      <Card style={{ padding: 20, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        <View style={[styles.avatar, { width: 64, height: 64, borderRadius: 32 }]}>
+          <Text style={[styles.avatarText, { fontSize: 26 }]}>{(user?.display_name ?? user?.email ?? '?').charAt(0).toUpperCase()}</Text>
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={text.big}>{user?.display_name ?? 'You'}</Text>
+          <Text style={text.muted}>{user?.email}</Text>
+        </View>
+        <View style={{ width: 160 }}><Button label="Edit profile" variant="secondary" icon="create-outline" onPress={go('/profile')} /></View>
+      </Card>
+    );
+  } else if (section === 'connections') {
+    body = integrations.isLoading ? <ActivityIndicator color={colors.accent} />
+      : integrations.isError ? <Text style={styles.error}>{errorMessage(integrations.error)}</Text>
+      : <ConnectionsList items={integrations.data ?? []} ownerEmail={user?.email ?? null} wide />;
+  } else if (section === 'assistant') {
+    body = (
+      <Card>
+        <LinkRow icon="sunny-outline" title="Morning brief" note="Time, sections and a test send" onPress={go('/brief')} />
+        <LinkRow last icon="repeat-outline" title="Standing rules" note="Recurring reminders, weather and email watches" onPress={go('/rules')} />
+      </Card>
+    );
+  } else if (section === 'alerts') {
+    body = (
+      <Card>
+        <LinkRow icon="notifications-outline" title="Channels and quiet hours" note="Push, email and WhatsApp, and what goes where" onPress={go('/alerts')} />
+        <LinkRow last icon="shield-checkmark-outline" title="Approvals" note="Actions waiting for your OK" onPress={go('/approvals')} />
+      </Card>
+    );
+  } else {
+    body = (
+      <>
+        <AccountSection />
+        <View style={{ flexDirection: 'row', marginTop: 4 }}>
+          <View style={{ width: 200 }}><Button label="Sign out" variant="secondary" icon="log-out-outline" onPress={signOut} /></View>
+        </View>
+      </>
+    );
+  }
+
+  return (
+    <Screen title="Settings">
+      <View style={styles.deskLayout}>
+        <View style={styles.deskSide} accessibilityRole="tablist">
+          {SECTIONS.map((x) => {
+            const active = x.key === section;
+            return (
+              <Pressable key={x.key} accessibilityRole="tab" accessibilityState={{ selected: active }}
+                onPress={() => router.setParams({ section: x.key })}
+                style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.deskItem, active && styles.deskActive, hovered && !active && styles.deskHover]}>
+                <Ionicons name={x.icon} size={19} color={active ? colors.accentDark : colors.body} />
+                <Text style={[styles.deskText, active && { color: colors.fg, fontWeight: '600' }]}>{x.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View style={styles.deskMain}>
+          <Text style={styles.deskTitle}>{SECTIONS.find((x) => x.key === section)?.label}</Text>
+          {body}
+        </View>
+      </View>
+    </Screen>
+  );
+}
+
+function SettingsMobile() {
   const { user, signOut } = useAuth();
   const integrations = useIntegrations();
 
   return (
-    <Screen back title="Settings">
+    <Screen width="form" back title="Settings">
       <Card>
         <Row last>
           <View style={styles.avatar}><Text style={styles.avatarText}>{(user?.display_name ?? user?.email ?? '?').charAt(0).toUpperCase()}</Text></View>
@@ -160,7 +399,7 @@ export default function Settings() {
       ) : integrations.isError ? (
         <Text style={styles.error}>{errorMessage(integrations.error)}</Text>
       ) : (
-        integrations.data?.map((i) => <ServiceConnection key={i.service} item={i} />)
+        <ConnectionsList items={integrations.data ?? []} ownerEmail={user?.email ?? null} />
       )}
 
       <SectionTitle>Assistant</SectionTitle>
@@ -196,9 +435,42 @@ export default function Settings() {
 }
 
 const styles = StyleSheet.create({
-  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  connectionsIntro: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 2 },
+  connectionsIntroIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  connectionsIntroTitle: { fontSize: 14, fontWeight: '600', color: colors.fg },
+  connectionsGrid: { gap: 14 },
+  connectionsGridWide: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch' },
+  connectionCard: { padding: 18, gap: 14, borderColor: colors.line },
+  connectionCardWide: { width: '48%', minWidth: 290, flexGrow: 1 },
+  connectionTop: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  serviceIcon: { width: 46, height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  connectionTitle: { flex: 1, gap: 3 },
+  connectionName: { fontSize: 16, fontWeight: '700', color: colors.fg },
+  connectionProvider: { fontSize: 12, color: colors.muted },
+  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 99 },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  statusText: { fontSize: 12, fontWeight: '600' },
+  connectionDescription: { fontSize: 14, lineHeight: 21, color: colors.body, minHeight: 42 },
+  accountIdentity: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 10, borderRadius: 12 },
+  accountMismatch: { backgroundColor: colors.warnSoft },
+  accountLabel: { fontSize: 12, fontWeight: '600', flexShrink: 1 },
+  accountDetail: { fontSize: 12, lineHeight: 17, color: colors.muted },
+  accessNote: { flexDirection: 'row', alignItems: 'center', gap: 7, padding: 10, borderRadius: 12, backgroundColor: colors.bg },
+  accessText: { fontSize: 12, fontWeight: '600', flexShrink: 1 },
+  connectionMessage: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 10, borderRadius: 12 },
+  connectionSuccess: { backgroundColor: colors.accentSoft },
+  connectionError: { backgroundColor: colors.dangerSoft },
+  connectionMessageText: { flex: 1, fontSize: 13, lineHeight: 18 },
+  connectionActions: { flexDirection: 'row', gap: 8 },
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#fff', fontWeight: '700', fontSize: 18 },
   error: { color: colors.danger, fontSize: 13 },
+  deskLayout: { flexDirection: 'row', gap: 28, alignItems: 'flex-start' },
+  deskSide: { width: 230, gap: 4 },
+  deskItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.md },
+  deskActive: { backgroundColor: colors.surface },
+  deskHover: { backgroundColor: 'rgba(255,255,255,0.55)' },
+  deskText: { fontSize: 15, color: colors.body },
+  deskMain: { flex: 1, maxWidth: 720, gap: 14 },
+  deskTitle: { fontSize: 22, fontWeight: '600', color: colors.fg, letterSpacing: -0.3 },
 });

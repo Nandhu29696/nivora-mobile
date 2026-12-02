@@ -14,6 +14,8 @@ import {
   type Task,
   type TaskView,
 } from '@/core/queries';
+import { TasksDesktop } from '@/components/desktop/tasks-desktop';
+import { useResponsive } from '@/core/responsive';
 import { AGENTS, colors, type AgentKey } from '@/core/theme';
 
 const VIEWS: { key: TaskView; label: string }[] = [
@@ -119,6 +121,12 @@ function TaskList({ tasks, empty }: { tasks: Task[]; empty: string }) {
 }
 
 export default function Tasks() {
+  // Wide web windows get the desktop layout; phones and narrow windows keep this one.
+  const { wide } = useResponsive();
+  return wide ? <TasksDesktop /> : <TasksMobile />;
+}
+
+function TasksMobile() {
   const [view, setView] = useState<TaskView>('today');
   const [title, setTitle] = useState('');
   const [due, setDue] = useState<DueChoice>('today');

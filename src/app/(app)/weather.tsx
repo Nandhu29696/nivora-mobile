@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, Tex
 
 import { Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
+import { useResponsive } from '@/core/responsive';
 import {
   searchPlaces,
   useAddPlace,
@@ -74,6 +75,7 @@ function AddPlace({ onDone }: { onDone: () => void }) {
 }
 
 export default function Weather() {
+  const { wide } = useResponsive();
   const places = usePlaces();
   const [chosen, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -89,9 +91,18 @@ export default function Weather() {
   const temps = fc.data?.daily ?? [];
   const lo = Math.min(...temps.map((d) => d.temp_min));
   const span = Math.max(1, Math.max(...temps.map((d) => d.temp_max)) - lo);
+  const placeOptions = list.map((p) => {
+    const active = p.id === selected;
+    return (
+      <Pressable key={p.id} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => setSelected(p.id)}
+        style={[wide ? styles.placeOption : styles.chip, active && { backgroundColor: BLUE, borderColor: BLUE }]}>
+        <Text style={[wide ? styles.placeOptionText : styles.chipText, active && { color: '#fff' }]}>{p.label} · {p.name.split(',')[0]}</Text>
+      </Pressable>
+    );
+  });
 
   return (
-    <Screen back title="Weather" subtitle="Weather Agent"
+    <Screen width={wide ? 'full' : 'content'} back title="Weather" subtitle="Weather Agent"
       right={!adding && (
         <Pressable accessibilityRole="button" accessibilityLabel="Add a place" onPress={() => setAdding(true)} style={styles.iconBtn}>
           <Ionicons name="add" size={24} color={colors.fg} />
@@ -111,75 +122,78 @@ export default function Weather() {
         )
       ) : (
         <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {list.map((p) => {
-              const active = p.id === selected;
-              return (
-                <Pressable key={p.id} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => setSelected(p.id)}
-                  style={[styles.chip, active && { backgroundColor: BLUE, borderColor: BLUE }]}>
-                  <Text style={[styles.chipText, active && { color: '#fff' }]}>{p.label} · {p.name.split(',')[0]}</Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          <View style={[styles.weatherLayout, wide && styles.weatherLayoutWide]}>
+            <View style={[styles.placeRail, wide && styles.placeRailWide]}>
+              {wide && <Text style={styles.railTitle}>Places</Text>}
+              {wide ? (
+                <View style={styles.placeOptions}>{placeOptions}</View>
+              ) : (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                  {placeOptions}
+                </ScrollView>
+              )}
+            </View>
 
-          {fc.isLoading ? (
-            <ActivityIndicator color={BLUE} />
-          ) : fc.isError ? (
-            <Text style={styles.error}>{errorMessage(fc.error)}</Text>
-          ) : fc.data && (
-            <>
-              <View style={styles.now}>
-                <View style={{ gap: 2, flex: 1 }}>
-                  <Text style={styles.temp}>{Math.round(fc.data.current.temperature)}°</Text>
-                  <Text style={text.strong}>{fc.data.current.summary}</Text>
-                  <Text style={text.muted}>
-                    Feels like {Math.round(fc.data.current.feels_like)}° · wind {Math.round(fc.data.current.wind_speed)} km/h · rain {fc.data.current.rain_probability}%
-                  </Text>
-                </View>
-                <Ionicons name={weatherIcon(fc.data.current.weather_code)} size={84} color={BLUE} />
-              </View>
-
-              {fc.data.warnings.map((w) => (
-                <View key={w.kind} style={[styles.warning, w.urgent && { backgroundColor: colors.dangerSoft }]}>
-                  <Ionicons name="warning-outline" size={20} color={w.urgent ? '#8a3220' : '#5c4400'} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[text.strong, { color: w.urgent ? '#8a3220' : '#5c4400' }]}>{w.title}</Text>
-                    <Text style={[text.muted, { color: w.urgent ? '#8a3220' : '#5c4400' }]}>
-                      {place?.alerts_enabled ? 'You get an alert for this.' : 'Alerts are off for this place.'}
-                    </Text>
-                  </View>
-                </View>
-              ))}
-
-              <Card style={styles.hourly}>
-                {fc.data.hourly.slice(0, 6).map((h, i) => (
-                  <View key={h.time} style={styles.hour}>
-                    <Text style={text.muted}>{i === 0 ? 'Now' : h.time.slice(11, 16)}</Text>
-                    <Ionicons name={weatherIcon(h.weather_code)} size={20} color={BLUE} />
-                    <Text style={text.strong}>{Math.round(h.temperature)}°</Text>
-                    <Text style={[styles.rain, { color: BLUE }]}>{h.precipitation_probability}%</Text>
-                  </View>
-                ))}
-              </Card>
-
-              <Card style={{ paddingHorizontal: 14, paddingVertical: 4 }}>
-                {fc.data.daily.map((d, i) => (
-                  <View key={d.date} style={[styles.day, i < fc.data.daily.length - 1 && styles.divider]}>
-                    <Text style={[text.strong, { width: 52 }]}>
-                      {i === 0 ? 'Today' : new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' })}
-                    </Text>
-                    <Ionicons name={weatherIcon(d.weather_code)} size={18} color={BLUE} />
-                    <Text style={[text.muted, { width: 30, textAlign: 'right' }]}>{Math.round(d.temp_min)}°</Text>
-                    <View style={styles.track}>
-                      <View style={[styles.range, { left: `${((d.temp_min - lo) / span) * 100}%`, width: `${Math.max(4, ((d.temp_max - d.temp_min) / span) * 100)}%` }]} />
+            <View style={[styles.forecastMain, wide && styles.forecastMainWide]}>
+              {fc.isLoading ? (
+                <ActivityIndicator color={BLUE} />
+              ) : fc.isError ? (
+                <Text style={styles.error}>{errorMessage(fc.error)}</Text>
+              ) : fc.data && (
+                <>
+                  <View style={styles.now}>
+                    <View style={{ gap: 2, flex: 1 }}>
+                      <Text style={styles.temp}>{Math.round(fc.data.current.temperature)}°</Text>
+                      <Text style={text.strong}>{fc.data.current.summary}</Text>
+                      <Text style={text.muted}>
+                        Feels like {Math.round(fc.data.current.feels_like)}° · wind {Math.round(fc.data.current.wind_speed)} km/h · rain {fc.data.current.rain_probability}%
+                      </Text>
                     </View>
-                    <Text style={[text.strong, { width: 30 }]}>{Math.round(d.temp_max)}°</Text>
+                    <Ionicons name={weatherIcon(fc.data.current.weather_code)} size={84} color={BLUE} />
                   </View>
-                ))}
-              </Card>
-            </>
-          )}
+
+                  {fc.data.warnings.map((w) => (
+                    <View key={w.kind} style={[styles.warning, w.urgent && { backgroundColor: colors.dangerSoft }]}>
+                      <Ionicons name="warning-outline" size={20} color={w.urgent ? '#8a3220' : '#5c4400'} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[text.strong, { color: w.urgent ? '#8a3220' : '#5c4400' }]}>{w.title}</Text>
+                        <Text style={[text.muted, { color: w.urgent ? '#8a3220' : '#5c4400' }]}>
+                          {place?.alerts_enabled ? 'You get an alert for this.' : 'Alerts are off for this place.'}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+
+                  <Card style={styles.hourly}>
+                    {fc.data.hourly.slice(0, 6).map((h, i) => (
+                      <View key={h.time} style={styles.hour}>
+                        <Text style={text.muted}>{i === 0 ? 'Now' : h.time.slice(11, 16)}</Text>
+                        <Ionicons name={weatherIcon(h.weather_code)} size={20} color={BLUE} />
+                        <Text style={text.strong}>{Math.round(h.temperature)}°</Text>
+                        <Text style={[styles.rain, { color: BLUE }]}>{h.precipitation_probability}%</Text>
+                      </View>
+                    ))}
+                  </Card>
+
+                  <Card style={{ paddingHorizontal: 14, paddingVertical: 4 }}>
+                    {fc.data.daily.map((d, i) => (
+                      <View key={d.date} style={[styles.day, i < fc.data.daily.length - 1 && styles.divider]}>
+                        <Text style={[text.strong, { width: 52 }]}>
+                          {i === 0 ? 'Today' : new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' })}
+                        </Text>
+                        <Ionicons name={weatherIcon(d.weather_code)} size={18} color={BLUE} />
+                        <Text style={[text.muted, { width: 30, textAlign: 'right' }]}>{Math.round(d.temp_min)}°</Text>
+                        <View style={styles.track}>
+                          <View style={[styles.range, { left: `${((d.temp_min - lo) / span) * 100}%`, width: `${Math.max(4, ((d.temp_max - d.temp_min) / span) * 100)}%` }]} />
+                        </View>
+                        <Text style={[text.strong, { width: 30 }]}>{Math.round(d.temp_max)}°</Text>
+                      </View>
+                    ))}
+                  </Card>
+                </>
+              )}
+            </View>
+          </View>
 
           {place && (
             <>
@@ -214,6 +228,16 @@ export default function Weather() {
 }
 
 const styles = StyleSheet.create({
+  weatherLayout: { gap: 16 },
+  weatherLayoutWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 22 },
+  placeRail: { gap: 8 },
+  placeRailWide: { width: 240, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.56)' },
+  railTitle: { fontSize: 12, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.7, paddingHorizontal: 8 },
+  placeOptions: { gap: 4 },
+  placeOption: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 10 },
+  placeOptionText: { fontSize: 14, color: colors.body },
+  forecastMain: { gap: 14 },
+  forecastMainWide: { flex: 1, minWidth: 0 },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 99, justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   chipText: { fontSize: 13, fontWeight: '600', color: colors.fg },

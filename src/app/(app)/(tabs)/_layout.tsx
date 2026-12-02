@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 
+import { useResponsive } from '@/core/responsive';
 import { colors, type IconName } from '@/core/theme';
 
 const TABS: { name: string; title: string; icon: IconName }[] = [
@@ -12,13 +13,19 @@ const TABS: { name: string; title: string; icon: IconName }[] = [
 ];
 
 export default function TabsLayout() {
+  const { wide } = useResponsive();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.line },
+        // Wide web windows navigate with the top bar, so the tab bar is hidden there.
+        sceneStyle: { backgroundColor: colors.pageBase },
+        tabBarStyle: wide ? { display: 'none' } : {
+          backgroundColor: 'rgba(255,255,255,0.92)', borderTopWidth: 0, height: 68, paddingTop: 8,
+          shadowColor: '#3b4763', shadowOpacity: 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: -4 }, elevation: 8,
+        },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}
     >

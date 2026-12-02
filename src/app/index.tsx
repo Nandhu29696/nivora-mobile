@@ -1,6 +1,8 @@
 import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
+
+import { Landing } from '@/components/landing';
 
 import { useAuth } from '@/core/auth-store';
 import { AGENT_ORDER, AGENTS } from '@/core/theme';
@@ -16,7 +18,12 @@ export default function Splash() {
     return () => clearTimeout(t);
   }, []);
 
-  if (minTimePassed && status === 'signedIn') return <Redirect href="/dashboard" />;
+  // The web is a website: signed-out visitors see the public home page, not a splash.
+  if (Platform.OS === 'web') {
+    if (status === 'signedIn') return <Redirect href="/today" />;
+    if (status === 'signedOut') return <Landing />;
+  }
+  if (minTimePassed && status === 'signedIn') return <Redirect href="/today" />;
   if (minTimePassed && status === 'signedOut') return <Redirect href="/login" />;
 
   return (

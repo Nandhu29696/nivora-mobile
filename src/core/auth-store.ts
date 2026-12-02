@@ -1,7 +1,7 @@
 import { isAxiosError } from 'axios';
 import { create } from 'zustand';
 
-import { api, errorMessage, setTokenHooks } from './api';
+import { IS_WEB, api, errorMessage, setTokenHooks } from './api';
 import { getGoogleIdToken, googleSignOut } from './google';
 import { deleteToken, getToken, setToken } from './token-storage';
 
@@ -13,9 +13,12 @@ export type User = {
   email_verified: boolean;
   display_name: string | null;
   avatar_url: string | null;
+  roles?: string[];
+  profile?: { timezone: string; language: string; phone: string | null } | null;
 };
 
-type TokenPair = { access_token: string; refresh_token: string; expires_in: number; user: User };
+// refresh_token is null for the web app: the server keeps it in an httpOnly cookie instead.
+type TokenPair = { access_token: string; refresh_token: string | null; expires_in: number; user: User };
 
 type AuthState = {
   status: 'loading' | 'signedOut' | 'signedIn';
@@ -35,13 +38,15 @@ type AuthState = {
   signOutEverywhere: () => Promise<void>;
   /** After the account is deleted: forget local tokens without calling the server. */
   forgetLocal: () => Promise<void>;
+  /** Replace the cached user after a profile change. */
+  setUser: (user: User) => void;
 };
 
 let refreshing: Promise<string | null> | null = null;
 
 export const useAuth = create<AuthState>((set, get) => {
   async function accept(pair: TokenPair) {
-    await setToken(REFRESH_KEY, pair.refresh_token);
+    if (pair.refresh_token && !IS_WEB) await setToken(REFRESH_KEY, pair.refresh_token);
     set({ status: 'signedIn', user: pair.user, accessToken: pair.access_token, error: null });
   }
 
@@ -53,10 +58,11 @@ export const useAuth = create<AuthState>((set, get) => {
   // One refresh at a time, shared by every request that hit a 401.
   function refresh(): Promise<string | null> {
     refreshing ??= (async () => {
-      const stored = await getToken(REFRESH_KEY);
-      if (!stored) return null;
+      // Phone: the token from the Keychain / Keystore. Web: the browser sends the cookie.
+      const stored = IS_WEB ? null : await getToken(REFRESH_KEY);
+      if (!IS_WEB && !stored) return null;
       try {
-        const { data } = await api.post<TokenPair>('/api/v1/auth/refresh', { refresh_token: stored });
+        const { data } = await api.post<TokenPair>('/api/v1/auth/refresh', IS_WEB ? {} : { refresh_token: stored });
         await accept(data);
         return data.access_token;
       } catch (error) {
@@ -91,6 +97,8 @@ export const useAuth = create<AuthState>((set, get) => {
     error: null,
 
     bootstrap: async () => {
+      // Web builds before the cookie change kept the token in localStorage: remove it.
+      if (IS_WEB) await deleteToken(REFRESH_KEY);
       const token = await refresh();
       if (!token && get().status === 'loading') set({ status: 'signedOut' });
     },
@@ -145,6 +153,8 @@ export const useAuth = create<AuthState>((set, get) => {
       await googleSignOut();
       await clear();
     },
+
+    setUser: (user: User) => set({ user }),
 
     forgetLocal: async () => {
       await googleSignOut();

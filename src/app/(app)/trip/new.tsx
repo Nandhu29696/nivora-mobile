@@ -112,7 +112,7 @@ export default function NewTrip() {
   };
 
   return (
-    <Screen title="Plan a trip" back>
+    <Screen width="form" title="Plan a trip" back>
       <SectionTitle>Where to?</SectionTitle>
       {place ? (
         <Card>

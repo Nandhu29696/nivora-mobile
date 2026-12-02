@@ -1,10 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Redirect } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -15,22 +14,26 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Backdrop } from '@/components/backdrop';
 import { useAuth } from '@/core/auth-store';
 import { isGoogleSignInAvailable } from '@/core/google';
+import { useResponsive } from '@/core/responsive';
 import { AGENT_ORDER, AGENTS, colors } from '@/core/theme';
 
 type Mode = 'signin' | 'register';
 
 export default function Login() {
+  const { wide } = useResponsive();
   const { status, busy, error, signInWithGoogle, signInWithPassword, register, devLogin, clearError } = useAuth();
-  const [mode, setMode] = useState<Mode>('signin');
+  const params = useLocalSearchParams<{ mode?: string }>();
+  const [mode, setMode] = useState<Mode>(params.mode === 'register' ? 'register' : 'signin');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const googleReady = isGoogleSignInAvailable();
 
-  if (status === 'signedIn') return <Redirect href="/dashboard" />;
+  if (status === 'signedIn') return <Redirect href="/today" />;
 
   const switchMode = (next: Mode) => {
     setMode(next);
@@ -45,8 +48,9 @@ export default function Login() {
 
   return (
     <SafeAreaView style={styles.root}>
+      <Backdrop />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, wide && styles.contentWide]} keyboardShouldPersistTaps="handled">
           <View style={styles.brand}>
             <View style={styles.logo}><Text style={styles.logoLetter}>P</Text></View>
             <View style={styles.icons}>
@@ -121,9 +125,9 @@ export default function Login() {
             With Google we only ask for your name and email. Gmail and WhatsApp are separate choices you make later.
           </Text>
           <Text style={styles.note}>
-            <Text style={styles.link} onPress={() => Linking.openURL('https://example.com/privacy')}>Privacy</Text>
+            <Text style={styles.link} onPress={() => router.push('/privacy')}>Privacy</Text>
             {'  ·  '}
-            <Text style={styles.link} onPress={() => Linking.openURL('https://example.com/terms')}>Terms</Text>
+            <Text style={styles.link} onPress={() => router.push('/terms')}>Terms</Text>
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -132,8 +136,9 @@ export default function Login() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
+  root: { flex: 1, backgroundColor: colors.pageBase },
   content: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 24, gap: 14 },
+  contentWide: { width: '100%', maxWidth: 460, alignSelf: 'center', paddingTop: 64 },
   brand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   logo: { width: 52, height: 52, borderRadius: 15, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   logoLetter: { fontSize: 28, fontWeight: '800', color: '#fff' },

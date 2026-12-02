@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
+import { useResponsive } from '@/core/responsive';
 import { formatTripDates, tripWhen, useSuggestions, useTrips, type Suggestion, type TripSummary } from '@/core/queries';
 import { AGENTS, colors } from '@/core/theme';
 
@@ -63,6 +64,7 @@ function Idea({ s, last }: { s: Suggestion; last: boolean }) {
 }
 
 export default function Travel() {
+  const { wide } = useResponsive();
   const trips = useTrips();
   const nextMonth = ((new Date().getMonth() + 1) % 12) + 1;
   const ideas = useSuggestions(nextMonth, []);
@@ -71,8 +73,43 @@ export default function Travel() {
   const past = all.filter((t) => t.state === 'past');
   const [next, ...later] = current;
 
+  const tripOverview = trips.isLoading ? (
+    <ActivityIndicator color={GREEN} />
+  ) : trips.isError ? (
+    <Text style={styles.error}>{errorMessage(trips.error)}</Text>
+  ) : next ? (
+    <NextTrip trip={next} />
+  ) : (
+    <Card style={{ padding: 16, gap: 10 }}>
+      <Text style={text.strong}>Plan your next trip</Text>
+      <Text style={text.body}>
+        Personal AI Agent estimates a budget, drafts a day-by-day plan, checks the forecast and can add a packing list to your tasks.
+      </Text>
+      <Button label="Plan a trip" icon="airplane-outline" color={GREEN} onPress={() => router.push('/trip/new')} />
+    </Card>
+  );
+  const upcomingTrips = later.length > 0 && (
+    <>
+      <SectionTitle>Also coming up</SectionTitle>
+      <Card>{later.map((t, i) => <TripRow key={t.id} trip={t} last={i === later.length - 1} />)}</Card>
+    </>
+  );
+  const ideasPanel = !!ideas.data?.length && (
+    <>
+      <SectionTitle>Ideas for next month</SectionTitle>
+      <Card>{ideas.data.slice(0, 4).map((s, i, arr) => <Idea key={s.name} s={s} last={i === arr.length - 1} />)}</Card>
+    </>
+  );
+  const pastTrips = past.length > 0 && (
+    <>
+      <SectionTitle>Past trips</SectionTitle>
+      <Card>{past.map((t, i) => <TripRow key={t.id} trip={t} last={i === past.length - 1} />)}</Card>
+    </>
+  );
+
   return (
     <Screen
+      width={wide ? 'full' : 'content'}
       title="Travel"
       subtitle="Travel Agent"
       right={
@@ -81,42 +118,15 @@ export default function Travel() {
         </Pressable>
       }
     >
-      {trips.isLoading ? (
-        <ActivityIndicator color={GREEN} />
-      ) : trips.isError ? (
-        <Text style={styles.error}>{errorMessage(trips.error)}</Text>
-      ) : next ? (
-        <NextTrip trip={next} />
-      ) : (
-        <Card style={{ padding: 16, gap: 10 }}>
-          <Text style={text.strong}>Plan your next trip</Text>
-          <Text style={text.body}>
-            Personal AI Agent estimates a budget, drafts a day-by-day plan, checks the forecast and can add a packing list to your tasks.
-          </Text>
-          <Button label="Plan a trip" icon="airplane-outline" color={GREEN} onPress={() => router.push('/trip/new')} />
-        </Card>
-      )}
-
-      {later.length > 0 && (
-        <>
-          <SectionTitle>Also coming up</SectionTitle>
-          <Card>{later.map((t, i) => <TripRow key={t.id} trip={t} last={i === later.length - 1} />)}</Card>
-        </>
-      )}
-
-      {!!ideas.data?.length && (
-        <>
-          <SectionTitle>Ideas for next month</SectionTitle>
-          <Card>{ideas.data.slice(0, 4).map((s, i, arr) => <Idea key={s.name} s={s} last={i === arr.length - 1} />)}</Card>
-        </>
-      )}
-
-      {past.length > 0 && (
-        <>
-          <SectionTitle>Past trips</SectionTitle>
-          <Card>{past.map((t, i) => <TripRow key={t.id} trip={t} last={i === past.length - 1} />)}</Card>
-        </>
-      )}
+      <View style={[styles.layout, wide && styles.layoutWide]}>
+        <View style={[styles.primary, wide && styles.primaryWide]}>
+          {tripOverview}
+          {upcomingTrips}
+          {!wide && ideasPanel}
+          {!wide && pastTrips}
+        </View>
+        {wide && <View style={styles.aside}>{ideasPanel}{pastTrips}</View>}
+      </View>
 
       <Text style={[text.muted, { textAlign: 'center' }]}>
         Personal AI Agent plans and compares. Booking and payment happen on the provider’s site.
@@ -126,6 +136,11 @@ export default function Travel() {
 }
 
 const styles = StyleSheet.create({
+  layout: { gap: 18 },
+  layoutWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 22 },
+  primary: { gap: 14 },
+  primaryWide: { flex: 1, minWidth: 0 },
+  aside: { width: 340, gap: 14 },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
   trip: { backgroundColor: GREEN, borderRadius: 16, padding: 16, gap: 10 },

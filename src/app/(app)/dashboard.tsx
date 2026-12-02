@@ -8,6 +8,8 @@ import { api } from '@/core/api';
 import { useAuth } from '@/core/auth-store';
 import { tripWhen, useApprovals, useEmailOverview, useForecast, useNewsFeed, useNotifications, usePlaces, useTaskSummary, useTrips } from '@/core/queries';
 import { agentStatus } from '@/core/sample-data';
+import { useInTopNav } from '@/components/web-shell';
+import { useResponsive } from '@/core/responsive';
 import { AGENT_ORDER, AGENTS, colors, type AgentKey } from '@/core/theme';
 
 type AgentInfo = { name: AgentKey; title: string; phase: number; max_autonomy: string };
@@ -19,6 +21,8 @@ const TONES = {
 };
 
 export default function Dashboard() {
+  const { wide, xl } = useResponsive();
+  const inTopNav = useInTopNav();
   const user = useAuth((s) => s.user);
   // Live from the backend: which agents exist and which phase each ships in.
   const agents = useQuery({
@@ -92,16 +96,11 @@ export default function Dashboard() {
     <Screen
       subtitle={`Hi ${user?.display_name ?? 'there'}`}
       title="Your agents"
-      right={
-        <View style={styles.headerActions}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Alerts" onPress={go('/alerts')} style={styles.round}>
-            <Ionicons name="notifications-outline" size={22} color={colors.fg} />
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={go('/settings')} style={[styles.round, styles.avatar]}>
-            <Text style={styles.avatarText}>{(user?.display_name ?? user?.email ?? '?').charAt(0).toUpperCase()}</Text>
-          </Pressable>
-        </View>
-      }
+      right={inTopNav ? undefined : (
+        <Pressable accessibilityRole="button" accessibilityLabel="Alerts" onPress={go('/alerts')} style={styles.round}>
+          <Ionicons name="notifications-outline" size={22} color={colors.fg} />
+        </Pressable>
+      )}
     >
       <View style={styles.stats}>
         <Pressable accessibilityRole="button" onPress={go('/approvals')} style={[styles.stat, { backgroundColor: colors.warnSoft, borderColor: colors.warnSoft }]}>
@@ -124,16 +123,16 @@ export default function Dashboard() {
         </Text>
       )}
 
-      <Card>
-        {AGENT_ORDER.map((key, i) => {
+      {(() => {
+        const rows = AGENT_ORDER.map((key, i) => {
           const row = status[key];
           const phase = phaseOf(key);
           return (
-            <Row key={key} last={i === AGENT_ORDER.length - 1} onPress={() => router.push(AGENTS[key].href)}>
+            <Row key={key} last={wide || i === AGENT_ORDER.length - 1} onPress={() => router.push(AGENTS[key].href)}>
               <AgentIcon agent={key} />
               <View style={{ flex: 1 }}>
                 <Text style={text.strong}>{AGENTS[key].title}</Text>
-                <Text style={text.muted}>{row.line}</Text>
+                <Text style={text.muted} numberOfLines={wide ? 2 : undefined}>{row.line}</Text>
               </View>
               <View style={{ alignItems: 'flex-end', gap: 4 }}>
                 <Pill label={row.badge} {...TONES[row.tone]} />
@@ -141,8 +140,16 @@ export default function Dashboard() {
               </View>
             </Row>
           );
-        })}
-      </Card>
+        });
+        // Wide web windows: one card per agent, two or three across. Phones: one list.
+        return wide ? (
+          <View style={styles.agentGrid}>
+            {rows.map((r, i) => <Card key={AGENT_ORDER[i]} style={{ width: xl ? '32.4%' : '49%' }}>{r}</Card>)}
+          </View>
+        ) : (
+          <Card>{rows}</Card>
+        );
+      })()}
 
       <View style={{ flexDirection: 'row' }}>
         <Button label="Open today's brief" icon="arrow-forward" onPress={go('/today')} />
@@ -152,6 +159,7 @@ export default function Dashboard() {
 }
 
 const styles = StyleSheet.create({
+  agentGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   headerActions: { flexDirection: 'row', gap: 8 },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   avatar: { backgroundColor: colors.accent, borderColor: colors.accent },

@@ -35,7 +35,7 @@ export default function DeleteAccount() {
   };
 
   return (
-    <Screen title="Delete account" back>
+    <Screen width="form" title="Delete account" back>
       <Card style={{ padding: 14, gap: 8 }}>
         <Text style={text.strong}>This permanently deletes your Personal AI Agent account</Text>
         <Text style={text.body}>Everything below is removed straight away and can’t be recovered:</Text>

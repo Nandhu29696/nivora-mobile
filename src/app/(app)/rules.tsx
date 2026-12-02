@@ -56,7 +56,7 @@ export default function Rules() {
   };
 
   return (
-    <Screen title="Standing rules" back subtitle="Things Personal AI Agent keeps an eye on for you">
+    <Screen width="form" title="Standing rules" back subtitle="Things Personal AI Agent keeps an eye on for you">
       <Card style={{ padding: 14, gap: 10 }}>
         <Text style={text.strong}>New rule</Text>
         <TextField label="Describe the rule" value={textValue} onChangeText={(v) => { setTextValue(v); parse.reset(); }}

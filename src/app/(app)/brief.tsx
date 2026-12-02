@@ -31,7 +31,7 @@ export default function BriefScreen() {
   const s = settings.data;
 
   return (
-    <Screen title="Morning brief" back subtitle={s?.brief_enabled ? `Every day at ${s.brief_time.slice(0, 5)}` : 'Off'}>
+    <Screen width="form" title="Morning brief" back subtitle={s?.brief_enabled ? `Every day at ${s.brief_time.slice(0, 5)}` : 'Off'}>
       {brief.isLoading ? (
         <ActivityIndicator color={colors.accent} />
       ) : brief.isError ? (
