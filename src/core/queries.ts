@@ -908,3 +908,48 @@ export function useChangeStatus() {
     onSuccess: invalidate,
   });
 }
+
+// ---------- Admin: agents, services and usage ----------
+
+export type UsageTokens = {
+  calls: number; errors: number; prompt_tokens: number; completion_tokens: number;
+  cost_usd: number; unpriced_calls: number; avg_latency_ms: number | null;
+};
+export type UsageService = { service: string; calls: number; errors: number; avg_latency_ms: number | null };
+export type UsageAgent = {
+  key: string; title: string; description: string; phase: number | null; max_autonomy: string | null;
+  capabilities: string[]; services: { key: string; label: string; configured: boolean }[];
+  activity: { tasks: number; approvals: number; alerts: number };
+  llm: UsageTokens; api: UsageService[];
+};
+export type UsageServiceInfo = {
+  key: string; label: string; purpose: string; pricing: string; configured: boolean; endpoint: string | null;
+  used_by: string[]; calls: number; errors: number; avg_latency_ms: number | null;
+  last_call_at: string | null; last_error_at: string | null;
+};
+export type UsageModel = {
+  model: string; profiles: string[]; calls: number; prompt_tokens: number; completion_tokens: number;
+  input_per_million: number | null; output_per_million: number | null; cost_usd: number | null;
+};
+export type UsageDay = { day: string; llm_calls: number; prompt_tokens: number; completion_tokens: number; cost_usd: number; api_calls: number };
+export type AdminUsage = {
+  days: number; since: string; totals: UsageTokens; api_calls: number; api_errors: number;
+  daily: UsageDay[]; agents: UsageAgent[]; services: UsageServiceInfo[]; models: UsageModel[];
+};
+
+export const useAdminUsage = (days: number) =>
+  useQuery({
+    queryKey: ['admin', 'usage', days],
+    queryFn: () => get<AdminUsage>(`/api/v1/admin/usage?days=${days}`),
+    refetchInterval: 60_000,
+  });
+
+export function useSetModelPrice() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { success: (v: { model: string }) => `Price saved for ${v.model}` },
+    mutationFn: (body: { model: string; input_per_million: number; output_per_million: number }) =>
+      api.put('/api/v1/admin/usage/prices', body).then((r) => r.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'usage'] }),
+  });
+}

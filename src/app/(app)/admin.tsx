@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ActivitySection } from '@/components/admin/activity';
+import { AgentsSection } from '@/components/admin/agents';
 import { HealthSection } from '@/components/admin/health';
 import { OverviewSection, type Section } from '@/components/admin/overview';
 import { Box } from '@/components/admin/shared';
@@ -21,6 +22,7 @@ import { colors, radius, shadow, type IconName } from '@/core/theme';
 
 const SECTIONS: { key: Section; label: string; short: string; icon: IconName }[] = [
   { key: 'overview', label: 'Overview', short: 'Overview', icon: 'grid-outline' },
+  { key: 'agents', label: 'Agents and usage', short: 'Agents', icon: 'hardware-chip-outline' },
   { key: 'users', label: 'Users', short: 'Users', icon: 'people-outline' },
   { key: 'roles', label: 'Roles', short: 'Roles', icon: 'shield-checkmark-outline' },
   { key: 'activity', label: 'Activity log', short: 'Activity', icon: 'list-outline' },
@@ -223,6 +225,7 @@ export default function AdminArea() {
   const change = (s: Section) => router.setParams({ section: s });
   const label = SECTIONS.find((s) => s.key === section)?.label ?? 'Overview';
   const body = section === 'overview' ? <OverviewSection go={change} />
+    : section === 'agents' ? <AgentsSection />
     : section === 'users' ? <UsersSection filter={userFilter} setFilter={setUserFilter} />
       : section === 'roles' ? <RolesSection openUsers={(r) => { setUserFilter(r); change('users'); }} />
         : section === 'activity' ? <ActivitySection />
