@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -6,11 +6,30 @@ import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { WEB_BACKGROUND } from '@/components/backdrop';
+import { Toaster } from '@/components/toaster';
+import { WebTooltips } from '@/components/web-tooltips';
+import { errorMessage } from '@/core/api';
 import { useAuth } from '@/core/auth-store';
 import { colors } from '@/core/theme';
+import { toast } from '@/core/toast';
 
 export default function RootLayout() {
-  const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1 } } }));
+  const [queryClient] = useState(() => new QueryClient({
+    defaultOptions: { queries: { retry: 1 } },
+    // Every action says how it went: its own success message (meta.success), or the error.
+    mutationCache: new MutationCache({
+      onSuccess: (data, variables, _context, mutation) => {
+        const success = mutation.options.meta?.success;
+        const message = typeof success === 'function'
+          ? (success as (v: unknown, d: unknown) => string | null)(variables, data)
+          : success;
+        if (message) toast.success(message);
+      },
+      onError: (error, _variables, _context, mutation) => {
+        if (!mutation.options.meta?.silent) toast.error(errorMessage(error));
+      },
+    }),
+  }));
   const bootstrap = useAuth((s) => s.bootstrap);
 
   useEffect(() => {
@@ -29,6 +48,8 @@ export default function RootLayout() {
         <ThemeProvider value={NAV_THEME}>
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.pageBase } }} />
         </ThemeProvider>
+        <Toaster />
+        <WebTooltips />
       </SafeAreaProvider>
     </QueryClientProvider>
   );

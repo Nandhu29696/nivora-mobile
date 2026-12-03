@@ -43,6 +43,17 @@
           "color": "#0E7A6C"
         }
       ]
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "433f9224-da92-4866-84a5-c0bd008a65e0"
+      }
+    },
+    "owner": "nandhu29"
   }
 }

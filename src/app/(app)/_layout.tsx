@@ -6,6 +6,7 @@ import { useAuth } from '@/core/auth-store';
 import { WebShell } from '@/components/web-shell';
 import { registerForPush, usePushStatus } from '@/core/push';
 import { useResponsive } from '@/core/responsive';
+import { resumeWebPush } from '@/core/web-push';
 import { colors } from '@/core/theme';
 
 /** Everything in (app) needs a signed-in user. */
@@ -19,8 +20,10 @@ export default function SignedInLayout() {
     // The phone's time zone drives "today" and quiet hours on the server.
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     api.patch('/api/v1/me', { timezone }).catch(() => {});
-    registerForPush().then((result) => usePushStatus.setState({ status: result }));
-  }, [userId]);
+    // Web: re-register this browser if it already allowed notifications (never prompts).
+    if (web) resumeWebPush();
+    else registerForPush().then((result) => usePushStatus.setState({ status: result }));
+  }, [userId, web]);
 
   if (status === 'loading') return null;
   if (status === 'signedOut') return <Redirect href="/login" />;

@@ -118,6 +118,7 @@ function useInvalidate() {
 export function useCreateTask() {
   const invalidate = useInvalidate();
   return useMutation({
+    meta: { success: 'Task added' },
     mutationFn: (body: { title: string; due_at?: string | null; priority?: Task['priority'] }) =>
       api.post<Task>('/api/v1/tasks', body).then((r) => r.data),
     onSuccess: invalidate,
@@ -127,6 +128,7 @@ export function useCreateTask() {
 export function useSetTaskDone() {
   const invalidate = useInvalidate();
   return useMutation({
+    meta: { success: (v: { done: boolean }) => (v.done ? 'Task completed' : 'Task reopened') },
     mutationFn: ({ id, done }: { id: string; done: boolean }) => api.patch(`/api/v1/tasks/${id}`, { done }),
     onSuccess: invalidate,
   });
@@ -137,6 +139,7 @@ export type TaskChanges = Partial<Pick<Task, 'title' | 'notes' | 'due_at' | 'pri
 export function useUpdateTask() {
   const invalidate = useInvalidate();
   return useMutation({
+    meta: { success: (v: TaskChanges) => (v.done === undefined ? 'Task updated' : v.done ? 'Task completed' : 'Task reopened') },
     mutationFn: ({ id, ...changes }: TaskChanges & { id: string }) =>
       api.patch<Task>(`/api/v1/tasks/${id}`, changes).then((r) => r.data),
     onSuccess: invalidate,
@@ -146,6 +149,7 @@ export function useUpdateTask() {
 export function useDeleteTask() {
   const invalidate = useInvalidate();
   return useMutation({
+    meta: { success: 'Task deleted' },
     mutationFn: (id: string) => api.delete(`/api/v1/tasks/${id}`),
     onSuccess: invalidate,
   });
@@ -155,6 +159,7 @@ export function useDeleteTask() {
 export function useBulkTasks() {
   const invalidate = useInvalidate();
   return useMutation({
+    meta: { success: (v: { ids: string[]; action: 'done' | 'delete' }) => `${v.ids.length} ${v.ids.length === 1 ? 'task' : 'tasks'} ${v.action === 'done' ? 'completed' : 'deleted'}` },
     mutationFn: async ({ ids, action }: { ids: string[]; action: 'done' | 'delete' }) => {
       await Promise.all(ids.map((id) => (action === 'done'
         ? api.patch(`/api/v1/tasks/${id}`, { done: true })
@@ -167,6 +172,7 @@ export function useBulkTasks() {
 export function useProposeReminder() {
   const invalidate = useInvalidate();
   return useMutation({
+    meta: { success: 'Reminder sent for your approval' },
     mutationFn: ({ taskId, remindAt }: { taskId: string; remindAt?: string }) =>
       api.post<Approval>(`/api/v1/tasks/${taskId}/remind`, remindAt ? { remind_at: remindAt } : {}).then((r) => r.data),
     onSuccess: invalidate,
@@ -176,6 +182,7 @@ export function useProposeReminder() {
 export function useDecide() {
   const invalidate = useInvalidate();
   return useMutation({
+    meta: { success: (v: { decision: 'approve' | 'reject' }) => (v.decision === 'approve' ? 'Approved and done' : 'Rejected') },
     mutationFn: ({ approval, decision }: { approval: Approval; decision: 'approve' | 'reject' }) =>
       decision === 'approve'
         ? api.post(`/api/v1/approvals/${approval.id}/approve`, { payload_hash: approval.payload_hash })
@@ -187,6 +194,7 @@ export function useDecide() {
 export function useCancelReminder() {
   const invalidate = useInvalidate();
   return useMutation({
+    meta: { success: 'Reminder cancelled' },
     mutationFn: (id: string) => api.delete(`/api/v1/reminders/${id}`),
     onSuccess: invalidate,
   });
@@ -195,6 +203,7 @@ export function useCancelReminder() {
 export function useUpdatePreferences() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { success: 'Alert settings saved' },
     mutationFn: (changes: Partial<Preferences>) =>
       api.put<Preferences>('/api/v1/notifications/preferences', changes).then((r) => r.data),
     onSuccess: (data) => qc.setQueryData(['preferences'], data),
@@ -204,6 +213,7 @@ export function useUpdatePreferences() {
 export function useSendTestAlert() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { success: 'Test alert sent' },
     mutationFn: () => api.post<NotificationItem>('/api/v1/notifications/test').then((r) => r.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
   });
@@ -224,6 +234,7 @@ export async function startGoogleConnect(service: Integration['service'], return
 export function useDisconnect() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { success: 'Disconnected' },
     mutationFn: (service: Integration['service']) => api.post(`/api/v1/integrations/google/${service}/disconnect`),
     onSuccess: () => Promise.all([
       qc.invalidateQueries({ queryKey: ['integrations'] }),
@@ -297,6 +308,7 @@ function useInvalidateWeather() {
 export function useAddPlace() {
   const invalidate = useInvalidateWeather();
   return useMutation({
+    meta: { success: 'Place added' },
     mutationFn: (body: PlaceSearchResult & { label: string }) => api.post<Place>('/api/v1/weather/places', body).then((r) => r.data),
     onSuccess: invalidate,
   });
@@ -305,6 +317,7 @@ export function useAddPlace() {
 export function useUpdatePlace() {
   const invalidate = useInvalidateWeather();
   return useMutation({
+    meta: { success: 'Place updated' },
     mutationFn: ({ id, ...changes }: { id: string; label?: string; alerts_enabled?: boolean; is_primary?: boolean }) =>
       api.patch<Place>(`/api/v1/weather/places/${id}`, changes).then((r) => r.data),
     onSuccess: invalidate,
@@ -313,7 +326,8 @@ export function useUpdatePlace() {
 
 export function useDeletePlace() {
   const invalidate = useInvalidateWeather();
-  return useMutation({ mutationFn: (id: string) => api.delete(`/api/v1/weather/places/${id}`), onSuccess: invalidate });
+  return useMutation({
+    meta: { success: 'Place removed' }, mutationFn: (id: string) => api.delete(`/api/v1/weather/places/${id}`), onSuccess: invalidate });
 }
 
 // ---------- Email Agent ----------
@@ -372,6 +386,7 @@ export const useThreadSummary = (threadId: string | null) =>
 export function useSyncEmail() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { success: 'Email checked' },
     mutationFn: () => api.post('/api/v1/email/sync').then((r) => r.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['email'] }),
   });
@@ -380,6 +395,7 @@ export function useSyncEmail() {
 export function useTasksFromThread() {
   const invalidate = useInvalidate();
   return useMutation({
+    meta: { success: (_v: string, d: Approval[]) => (d.length ? `${d.length} ${d.length === 1 ? 'task' : 'tasks'} sent for your approval` : 'No tasks found in this email') },
     mutationFn: (threadId: string) => api.post<Approval[]>(`/api/v1/email/threads/${threadId}/tasks`, {}).then((r) => r.data),
     onSuccess: invalidate,
   });
@@ -387,6 +403,7 @@ export function useTasksFromThread() {
 
 export function useDraftReply() {
   return useMutation({
+    meta: { success: 'Draft ready' },
     mutationFn: ({ threadId, instructions }: { threadId: string; instructions?: string }) =>
       api.post<Draft>(`/api/v1/email/threads/${threadId}/draft`, { instructions: instructions || null }).then((r) => r.data),
   });
@@ -395,6 +412,7 @@ export function useDraftReply() {
 export function useSaveDraft() {
   const invalidate = useInvalidate();
   return useMutation({
+    meta: { success: 'Draft saved for your approval' },
     mutationFn: (draft: Draft) => api.post<Approval>(`/api/v1/email/threads/${draft.thread_id}/draft/save`, draft).then((r) => r.data),
     onSuccess: invalidate,
   });
@@ -438,6 +456,7 @@ export const useNewsPrefs = () => useQuery({ queryKey: ['news', 'prefs'], queryF
 export function useUpdateNewsPrefs() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { success: 'News settings saved' },
     mutationFn: (changes: Partial<NewsPrefs>) => api.put<NewsPrefs>('/api/v1/news/preferences', changes).then((r) => r.data),
     onSuccess: (data) => {
       qc.setQueryData(['news', 'prefs'], data);
@@ -449,6 +468,7 @@ export function useUpdateNewsPrefs() {
 export function useRefreshNews() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { success: 'News refreshed' },
     mutationFn: () => api.post<{ updated_stories: number }>('/api/v1/news/refresh').then((r) => r.data),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['news', 'feed'] });
@@ -460,6 +480,7 @@ export function useRefreshNews() {
 
 export function useWhatsAppStart() {
   return useMutation({
+    meta: { success: 'Code sent on WhatsApp' },
     mutationFn: (phone: string) => api.post<{ sent_to: string }>('/api/v1/notifications/whatsapp/start', { phone }).then((r) => r.data),
   });
 }
@@ -467,6 +488,7 @@ export function useWhatsAppStart() {
 export function useWhatsAppVerify() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { success: 'WhatsApp alerts are on', silent: true },
     mutationFn: (code: string) => api.post<Preferences>('/api/v1/notifications/whatsapp/verify', { code }).then((r) => r.data),
     onSuccess: (data) => qc.setQueryData(['preferences'], data),
   });
@@ -475,6 +497,7 @@ export function useWhatsAppVerify() {
 export function useWhatsAppStop() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { success: 'WhatsApp alerts are off' },
     mutationFn: () => api.delete<Preferences>('/api/v1/notifications/whatsapp').then((r) => r.data),
     onSuccess: (data) => qc.setQueryData(['preferences'], data),
   });
@@ -582,6 +605,7 @@ function useSetTrip() {
 export function useCreateTrip() {
   const setTrip = useSetTrip();
   return useMutation({
+    meta: { success: 'Trip planned' },
     mutationFn: (trip: NewTrip) => api.post<TripDetail>('/api/v1/travel/trips', trip).then((r) => r.data),
     onSuccess: setTrip,
   });
@@ -590,6 +614,7 @@ export function useCreateTrip() {
 export function useUpdateTrip(id: string) {
   const setTrip = useSetTrip();
   return useMutation({
+    meta: { success: 'Trip updated' },
     mutationFn: (changes: TripChanges) => api.patch<TripDetail>(`/api/v1/travel/trips/${id}`, changes).then((r) => r.data),
     onSuccess: setTrip,
   });
@@ -598,6 +623,7 @@ export function useUpdateTrip(id: string) {
 export function useReplanTrip(id: string) {
   const setTrip = useSetTrip();
   return useMutation({
+    meta: { success: 'Day plan refreshed' },
     mutationFn: () => api.post<TripDetail>(`/api/v1/travel/trips/${id}/itinerary`).then((r) => r.data),
     onSuccess: setTrip,
   });
@@ -606,6 +632,7 @@ export function useReplanTrip(id: string) {
 export function usePackingList(id: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { success: 'Packing list sent for your approval' },
     mutationFn: () => api.post<Approval>(`/api/v1/travel/trips/${id}/packing`).then((r) => r.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['approvals'] });
@@ -617,6 +644,7 @@ export function usePackingList(id: string) {
 export function useDeleteTrip() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { success: 'Trip deleted' },
     mutationFn: (id: string) => api.delete(`/api/v1/travel/trips/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['trips'] }),
   });
@@ -647,18 +675,21 @@ export const useAccount = () => useQuery({ queryKey: ['account'], queryFn: () =>
 
 export function useChangePassword() {
   return useMutation({
+    meta: { success: 'Password changed', silent: true },
     mutationFn: (body: { current_password: string; new_password: string }) => api.post('/api/v1/auth/password', body),
   });
 }
 
 export function useEmailExport() {
   return useMutation({
+    meta: { success: (_v: void, d: { sent_to: string }) => `Your data is on its way to ${d.sent_to}` },
     mutationFn: () => api.post<{ sent_to: string }>('/api/v1/me/export/email').then((r) => r.data),
   });
 }
 
 export function useDeleteAccount() {
   return useMutation({
+    meta: { silent: true },
     mutationFn: (body: { confirm_email: string; password?: string }) => api.post('/api/v1/me/delete', body),
   });
 }
@@ -684,6 +715,7 @@ export const useBriefSettings = () =>
 export function useUpdateBriefSettings() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { success: 'Brief settings saved' },
     mutationFn: (changes: Partial<BriefSettings>) =>
       api.put<BriefSettings>('/api/v1/assistant/brief/settings', changes).then((r) => r.data),
     onSuccess: (data) => {
@@ -696,6 +728,7 @@ export function useUpdateBriefSettings() {
 export function useSendBriefNow() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { success: 'Morning brief sent' },
     mutationFn: () => api.post<Brief>('/api/v1/assistant/brief/now').then((r) => r.data),
     onSuccess: (data) => {
       qc.setQueryData(['brief'], data);
@@ -708,6 +741,7 @@ export const useRules = () => useQuery({ queryKey: ['rules'], queryFn: () => get
 
 export function useParseRule() {
   return useMutation({
+    meta: { silent: true },
     mutationFn: (text: string) => api.post<RuleDraft>('/api/v1/assistant/rules/parse', { text }).then((r) => r.data),
   });
 }
@@ -715,6 +749,7 @@ export function useParseRule() {
 export function useCreateRule() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { success: 'Rule saved' },
     mutationFn: (draft: RuleDraft) =>
       api.post<Rule>('/api/v1/assistant/rules', { kind: draft.kind, params: draft.params }).then((r) => r.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['rules'] }),
@@ -724,6 +759,7 @@ export function useCreateRule() {
 export function useUpdateRule() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { success: (v: { enabled?: boolean }) => (v.enabled === false ? 'Rule paused' : v.enabled ? 'Rule turned on' : 'Rule updated') },
     mutationFn: ({ id, ...changes }: { id: string; enabled?: boolean }) =>
       api.patch<Rule>(`/api/v1/assistant/rules/${id}`, changes).then((r) => r.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['rules'] }),
@@ -733,6 +769,7 @@ export function useUpdateRule() {
 export function useDeleteRule() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { success: 'Rule deleted' },
     mutationFn: (id: string) => api.delete(`/api/v1/assistant/rules/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['rules'] }),
   });
@@ -743,6 +780,7 @@ export function useDeleteRule() {
 export function useUpdateProfile() {
   const setUser = useAuth((st) => st.setUser);
   return useMutation({
+    meta: { success: 'Profile saved' },
     mutationFn: (changes: { display_name?: string; phone?: string }) =>
       api.patch<User>('/api/v1/me', changes).then((r) => r.data),
     onSuccess: (user) => setUser(user),
@@ -852,6 +890,7 @@ function useInvalidateAdmin() {
 export function useChangeRole() {
   const invalidate = useInvalidateAdmin();
   return useMutation({
+    meta: { success: (v: { grant: boolean }) => (v.grant ? 'Admin role given' : 'Admin role removed') },
     mutationFn: ({ id, role, grant }: { id: string; role: string; grant: boolean }) =>
       api.post<AdminUser>(`/api/v1/admin/users/${id}/roles`, { role, grant }).then((r) => r.data),
     onSuccess: invalidate,
@@ -861,6 +900,7 @@ export function useChangeRole() {
 export function useChangeStatus() {
   const invalidate = useInvalidateAdmin();
   return useMutation({
+    meta: { success: (v: { status: 'active' | 'disabled' }) => (v.status === 'disabled' ? 'Account disabled' : 'Account enabled') },
     mutationFn: ({ id, status }: { id: string; status: 'active' | 'disabled' }) =>
       api.post<AdminUser>(`/api/v1/admin/users/${id}/status`, { status }).then((r) => r.data),
     onSuccess: invalidate,

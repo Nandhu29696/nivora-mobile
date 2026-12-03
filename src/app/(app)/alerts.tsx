@@ -1,11 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { AgentIcon, Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { usePushStatus } from '@/core/push';
 import { useResponsive } from '@/core/responsive';
+import { toast } from '@/core/toast';
+import { disableWebPush, enableWebPush, webPushSupported } from '@/core/web-push';
 import {
   formatTime,
   useNotifications,
@@ -21,7 +23,7 @@ import {
 import { AGENTS, colors, type AgentKey } from '@/core/theme';
 
 const CHANNELS: { key: 'push_enabled' | 'email_enabled'; label: string; note: string }[] = [
-  { key: 'push_enabled', label: 'Push notifications', note: 'This phone' },
+  { key: 'push_enabled', label: 'Push notifications', note: Platform.OS === 'web' ? 'The phone app and browsers you turn on' : 'This phone' },
   { key: 'email_enabled', label: 'Email', note: 'Your sign-in email' },
 ];
 
@@ -127,6 +129,45 @@ function statusLine(n: NotificationItem): string {
   return parts.join(' · ');
 }
 
+/** Web: turn this browser's notifications on or off. Alerts then arrive even with the site closed. */
+function BrowserPush() {
+  const push = usePushStatus((s) => s.status);
+  const [busy, setBusy] = useState(false);
+  const on = !!push?.registered;
+  const blocked = !webPushSupported() || (!!push?.reason && push.reason !== 'off');
+
+  const toggle = async () => {
+    setBusy(true);
+    const result = on ? await disableWebPush() : await enableWebPush();
+    setBusy(false);
+    if (result.registered) toast.success('Browser notifications on');
+    else if (on) toast.info('Browser notifications off');
+    else if (result.reason !== 'off') toast.error(result.reason ?? 'Couldn’t turn on notifications');
+  };
+
+  return (
+    <Card>
+      <Row last>
+        <View style={[styles.pushIcon, on && { backgroundColor: colors.accentSoft }]}>
+          <Ionicons name={on ? 'notifications' : 'notifications-off-outline'} size={18} color={on ? colors.accent : colors.body} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={text.strong}>Browser notifications</Text>
+          <Text style={text.muted}>
+            {on ? 'On for this browser. Alerts show up even when the site is closed.'
+              : blocked && push?.reason ? push.reason
+              : 'Get alerts on this computer, even when the site is closed.'}
+          </Text>
+        </View>
+        {webPushSupported() && (
+          <View style={{ flexShrink: 0, minWidth: 132 }}><Button label={busy ? 'Working…' : on ? 'Turn off' : 'Turn on'} variant={on ? 'secondary' : 'primary'}
+            icon={on ? 'notifications-off-outline' : 'notifications-outline'} disabled={busy} onPress={toggle} /></View>
+        )}
+      </Row>
+    </Card>
+  );
+}
+
 export default function Alerts() {
   const { wide } = useResponsive();
   const history = useNotifications();
@@ -167,7 +208,7 @@ export default function Alerts() {
           </View>
           {test.isError && <Text style={styles.error}>{errorMessage(test.error)}</Text>}
 
-          {push && !push.registered && (
+          {Platform.OS === 'web' ? <BrowserPush /> : push && !push.registered && (
             <View style={styles.note}>
               <Ionicons name="information-circle-outline" size={18} color={colors.body} />
               <Text style={[text.muted, { flex: 1 }]}>Push isn’t set up on this phone: {push.reason}</Text>
@@ -264,6 +305,7 @@ export default function Alerts() {
 }
 
 const styles = StyleSheet.create({
+  pushIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.chip },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 20 },
   columnsCompact: { flexDirection: 'column', alignItems: 'stretch' },
   column: { flex: 1, minWidth: 0, gap: 16 },

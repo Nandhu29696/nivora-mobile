@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { IS_WEB, api, errorMessage, setTokenHooks } from './api';
 import { getGoogleIdToken, googleSignOut } from './google';
 import { deleteToken, getToken, setToken } from './token-storage';
+import { disableWebPush } from './web-push';
 
 const REFRESH_KEY = 'personal-ai-agent.refresh_token';
 
@@ -149,6 +150,8 @@ export const useAuth = create<AuthState>((set, get) => {
       }),
 
     signOutEverywhere: async () => {
+      // This browser stops getting the signed-out person's alerts (needs the session, so first).
+      if (IS_WEB) await disableWebPush();
       await api.post('/api/v1/auth/logout-all');
       await googleSignOut();
       await clear();
@@ -162,6 +165,7 @@ export const useAuth = create<AuthState>((set, get) => {
     },
 
     signOut: async () => {
+      if (IS_WEB) await disableWebPush();
       try {
         await api.post('/api/v1/auth/logout');
       } catch {
