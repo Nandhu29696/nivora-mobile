@@ -700,7 +700,7 @@ export type BriefSection = { key: string; agent: string; title: string; lines: s
 export type Brief = { date: string; headline: string; sections: BriefSection[]; sent: boolean };
 export type BriefSettings = { brief_enabled: boolean; brief_time: string; brief_sections: string[] };
 
-export type RuleKind = 'reminder' | 'weather' | 'email';
+export type RuleKind = 'reminder' | 'weather' | 'email' | 'health';
 export type Rule = {
   id: string; kind: RuleKind; label: string; summary: string;
   params: Record<string, unknown>; enabled: boolean; created_at: string;

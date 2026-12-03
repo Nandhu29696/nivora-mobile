@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Button, Card, Pill, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
@@ -13,6 +13,10 @@ import {
   timeOf,
   useAddLog,
   useHealthProfile,
+  useLogDrafts,
+  useParseHealthText,
+  useStopSync,
+  useSyncHealth,
   useHealthToday,
   useHealthWeek,
   useMarkDose,
@@ -21,8 +25,17 @@ import {
   type HealthDay,
   type HealthProfile,
   type HealthToday,
+  type LogDraft,
   type MealSlot,
 } from '@/core/health';
+import {
+  readRecent,
+  requestSyncAccess,
+  syncAvailability,
+  SYNC_APP_NAME,
+  SYNC_SOURCE,
+  type SyncAvailability,
+} from '@/core/health-sync';
 import { useResponsive } from '@/core/responsive';
 import { toast } from '@/core/toast';
 import { AGENTS, colors, radius, type IconName } from '@/core/theme';
@@ -32,6 +45,7 @@ const ROSE_SOFT = AGENTS.health.soft;
 const BLUE = '#2a5a80';
 const VIOLET = '#5d4291';
 const AMBER = '#d9a441';
+const AMBER_DARK = '#8a6214';
 
 // ---- turning the agent on -------------------------------------------------------------
 
@@ -47,13 +61,15 @@ function Toggle({ label, note, value, onChange }: { label: string; note: string;
   );
 }
 
-function NumberField({ label, value, onChange, suffix }: { label: string; value: string; onChange: (v: string) => void; suffix: string }) {
+function NumberField({ label, value, onChange, suffix, wide }: {
+  label: string; value: string; onChange: (v: string) => void; suffix: string; wide?: boolean;
+}) {
   return (
     <View style={styles.goalField}>
       <Text style={text.muted}>{label}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
         <TextInput accessibilityLabel={label} value={value} onChangeText={(v) => onChange(v.replace(/[^0-9.]/g, ''))}
-          keyboardType="decimal-pad" style={styles.goalInput} />
+          keyboardType="decimal-pad" style={[styles.goalInput, wide && { width: 72 }]} />
         <Text style={text.muted}>{suffix}</Text>
       </View>
     </View>
@@ -70,6 +86,7 @@ function Goals({ initial, onSave, saving, cta, extra }: {
   const [water, setWater] = useState(String(initial.water_goal_ml / 1000));
   const [sleep, setSleep] = useState(String(initial.sleep_goal_min / 60));
   const [move, setMove] = useState(String(initial.exercise_goal_min));
+  const [steps, setSteps] = useState(String(initial.steps_goal));
   const [brief, setBrief] = useState(initial.include_in_brief);
   const [ai, setAi] = useState(initial.ai_tips);
   const save = () => {
@@ -79,7 +96,9 @@ function Goals({ initial, onSave, saving, cta, extra }: {
     if (!(water_goal_ml >= 250 && water_goal_ml <= 8000)) return toast.error('Water goal: between 0.25 and 8 litres');
     if (!(sleep_goal_min >= 180 && sleep_goal_min <= 840)) return toast.error('Sleep goal: between 3 and 14 hours');
     if (!(exercise_goal_min >= 0 && exercise_goal_min <= 600)) return toast.error('Exercise goal: up to 600 minutes');
-    onSave({ water_goal_ml, sleep_goal_min, exercise_goal_min, include_in_brief: brief, ai_tips: ai });
+    const steps_goal = Math.round(Number(steps));
+    if (!(steps_goal >= 500 && steps_goal <= 50000)) return toast.error('Steps goal: 500 to 50,000');
+    onSave({ water_goal_ml, sleep_goal_min, exercise_goal_min, steps_goal, include_in_brief: brief, ai_tips: ai });
   };
   return (
     <View style={{ gap: 14 }}>
@@ -87,11 +106,13 @@ function Goals({ initial, onSave, saving, cta, extra }: {
         <NumberField label="Water" value={water} onChange={setWater} suffix="L a day" />
         <NumberField label="Sleep" value={sleep} onChange={setSleep} suffix="hours" />
         <NumberField label="Exercise" value={move} onChange={setMove} suffix="min a day" />
+        <NumberField label="Steps" value={steps} onChange={setSteps} suffix="a day" wide />
       </View>
       <Card>
         <Toggle label="Show health in my morning brief" note="Medicines today, last night’s sleep, appointments in the next two days."
           value={brief} onChange={setBrief} />
-        <Toggle label="Let the AI use my health logs for tips" note="Off: tips come from simple rules on this server, and nothing is sent to an AI model."
+        <Toggle label="Use AI for suggestions and typed notes"
+          note="Off: suggestions come from simple rules on this server and nothing is sent to an AI model. On: the AI sees your daily totals (never medicine names or notes) for suggestions, and reads what you type to log."
           value={ai} onChange={setAi} />
       </Card>
       {extra}
@@ -174,6 +195,8 @@ function Goals4({ today }: { today: HealthToday }) {
   const nextDose = today.doses.find((d) => d.status === 'pending');
   const waterLeft = Math.max(0, g.water_goal_ml - today.water_ml);
   const moveLeft = Math.max(0, g.exercise_goal_min - today.exercise_min);
+  const showSteps = !!g.sync_source || today.steps > 0;
+  const stepsLeft = Math.max(0, g.steps_goal - today.steps);
   return (
     <View style={styles.tiles}>
       <GoalTile icon="water-outline" color={BLUE} soft="#dde9f3" label="Water" value={litres(today.water_ml)}
@@ -185,6 +208,11 @@ function Goals4({ today }: { today: HealthToday }) {
       <GoalTile icon="walk-outline" color={colors.accentDark} soft={colors.accentSoft} label="Exercise" value={`${Math.round(today.exercise_min)} min`}
         goal={`of ${g.exercise_goal_min} min`} pct={{ value: today.exercise_min, goal: g.exercise_goal_min }}
         note={moveLeft ? `${moveLeft} min to go` : 'Goal reached'} />
+      {showSteps && (
+        <GoalTile icon="footsteps-outline" color={AMBER_DARK} soft="#f6ecd6" label="Steps" value={Math.round(today.steps).toLocaleString()}
+          goal={`of ${g.steps_goal.toLocaleString()}`} pct={{ value: today.steps, goal: g.steps_goal }}
+          note={stepsLeft ? `${Math.round(stepsLeft).toLocaleString()} to go` : 'Goal reached'} />
+      )}
       <GoalTile icon="medkit-outline" color={ROSE} soft={ROSE_SOFT} label="Medicines" value={today.doses.length ? `${taken} of ${today.doses.length}` : 'None'}
         goal={today.doses.length ? 'taken' : 'today'} pct={{ value: taken, goal: today.doses.length || 1 }}
         note={nextDose ? `Next at ${timeOf(nextDose.scheduled_at)}` : today.doses.length ? 'All done for today' : 'Add one in Medicines'} />
@@ -417,7 +445,144 @@ const TIP_ICON: Record<string, { icon: IconName; color: string; bg: string }> = 
   water: { icon: 'water-outline', color: BLUE, bg: '#dde9f3' },
   sleep: { icon: 'moon-outline', color: VIOLET, bg: '#ebe4f5' },
   exercise: { icon: 'walk-outline', color: colors.accentDark, bg: colors.accentSoft },
+  weather: { icon: 'rainy-outline', color: BLUE, bg: '#dde9f3' },
+  ai: { icon: 'sparkles-outline', color: VIOLET, bg: '#ebe4f5' },
 };
+
+/** Keeps a Button its natural width inside a row (Buttons grow by default). */
+function Fit({ children }: { children: ReactNode }) {
+  return <View style={{ flexShrink: 0 }}>{children}</View>;
+}
+
+function PlainWords({ aiOn }: { aiOn: boolean }) {
+  const parse = useParseHealthText();
+  const save = useLogDrafts();
+  const [note, setNote] = useState('');
+  const [drafts, setDrafts] = useState<(LogDraft & { keep: boolean })[]>([]);
+  const read = () => {
+    if (note.trim().length < 2) return;
+    parse.mutate(note.trim(), {
+      onSuccess: (r) => setDrafts(r.entries.map((e) => ({ ...e, keep: true }))),
+      onError: (e) => toast.error(errorMessage(e)),
+    });
+  };
+  const kept = drafts.filter((d) => d.keep);
+  const logAll = () =>
+    save.mutate(kept.map(({ keep: _keep, ...d }) => d), {
+      onSuccess: () => { setDrafts([]); setNote(''); },
+      onError: (e) => toast.error(errorMessage(e)),
+    });
+  return (
+    <Card style={{ padding: 16, gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Ionicons name="chatbubble-ellipses-outline" size={18} color={ROSE} />
+        <Text style={[styles.cardTitle, { flex: 1 }]}>Just type it</Text>
+        <Text style={text.muted}>{aiOn ? 'Read by AI' : 'Read on this server'}</Text>
+      </View>
+      <View style={styles.inline}>
+        <TextInput accessibilityLabel="What did you do today?" value={note} onChangeText={setNote} maxLength={500}
+          placeholder="Drank 2 glasses of water, walked 30 min, slept 11 to 6:30" placeholderTextColor={colors.muted}
+          onSubmitEditing={read} returnKeyType="go" style={[styles.input, { flex: 1, minWidth: 220 }]} />
+        <Fit><Button label={parse.isPending ? 'Reading…' : 'Read it'} icon="sparkles-outline" disabled={parse.isPending || note.trim().length < 2} onPress={read} /></Fit>
+      </View>
+      {drafts.length > 0 && (
+        <View style={{ gap: 8 }}>
+          <Text style={text.muted}>Check what I found, untick anything wrong, then log it.</Text>
+          {drafts.map((d, i) => (
+            <Pressable key={`${d.kind}-${i}`} accessibilityRole="checkbox" accessibilityState={{ checked: d.keep }}
+              onPress={() => setDrafts(drafts.map((x, j) => (j === i ? { ...x, keep: !x.keep } : x)))}
+              style={styles.draft}>
+              <Ionicons name={d.keep ? 'checkbox' : 'square-outline'} size={20} color={d.keep ? colors.accentDark : colors.muted} />
+              <Text style={[text.body, { flex: 1 }, !d.keep && { color: colors.muted, textDecorationLine: 'line-through' }]}>{d.label}</Text>
+            </Pressable>
+          ))}
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Fit><Button label={save.isPending ? 'Logging…' : `Log ${kept.length}`} icon="checkmark" disabled={!kept.length || save.isPending} onPress={logAll} /></Fit>
+            <Fit><Button label="Cancel" variant="secondary" onPress={() => setDrafts([])} /></Fit>
+          </View>
+        </View>
+      )}
+    </Card>
+  );
+}
+
+const AUTO_SYNC_EVERY_MS = 15 * 60_000;
+
+function PhoneSync({ profile }: { profile: HealthProfile }) {
+  const sync = useSyncHealth();
+  const stop = useStopSync();
+  const [avail, setAvail] = useState<SyncAvailability | null>(null);
+  const [busy, setBusy] = useState(false);
+  const autoDone = useRef(false);
+  const connected = !!SYNC_SOURCE && profile.sync_source === SYNC_SOURCE;
+
+  useEffect(() => { syncAvailability().then(setAvail); }, []);
+
+  const run = useCallback(async (ask: boolean) => {
+    if (!SYNC_SOURCE) return;
+    setBusy(true);
+    try {
+      if (ask && !(await requestSyncAccess())) {
+        toast.error(`No access was given in ${SYNC_APP_NAME}`);
+        return;
+      }
+      const items = await readRecent(7);
+      const r = await sync.mutateAsync({ source: SYNC_SOURCE, items });
+      if (ask) toast.success(r.saved ? `Synced ${r.saved} records from ${SYNC_APP_NAME}` : `Connected. Nothing new in ${SYNC_APP_NAME} yet`);
+    } catch (e) {
+      if (ask) toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }, [sync]);
+
+  // Quietly sync when the page opens, at most every 15 minutes.
+  useEffect(() => {
+    if (autoDone.current || !connected || avail !== 'available') return;
+    const last = profile.last_synced_at ? Date.parse(profile.last_synced_at) : 0;
+    if (Date.now() - last <= AUTO_SYNC_EVERY_MS) return;
+    const id = setTimeout(() => { autoDone.current = true; run(false); }, 0);
+    return () => clearTimeout(id);
+  }, [connected, avail, profile.last_synced_at, run]);
+
+  if (!SYNC_SOURCE) return null;
+  return (
+    <Card style={{ padding: 18, gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Ionicons name="sync-outline" size={18} color={colors.body} />
+        <Text style={[styles.cardTitle, { flex: 1 }]}>Phone sync</Text>
+        {connected && <Pill label="On" color={colors.accentDark} bg={colors.accentSoft} />}
+      </View>
+      {avail === null ? <ActivityIndicator color={colors.accent} /> : avail === 'needs_update' ? (
+        <Text style={text.body}>Update Health Connect from the Play Store, then come back.</Text>
+      ) : avail === 'unavailable' ? (
+        <Text style={text.body}>{SYNC_APP_NAME} isn’t available on this phone, or this version of the app was built without it.</Text>
+      ) : connected ? (
+        <>
+          <Text style={text.body}>
+            Steps, sleep, workouts, water and weight come in from {SYNC_APP_NAME}.
+            {profile.last_synced_at ? ` Last synced ${timeOf(profile.last_synced_at)}.` : ''}
+          </Text>
+          <View style={styles.inline}>
+            <Fit><Button label={busy ? 'Syncing…' : 'Sync now'} icon="sync-outline" disabled={busy} onPress={() => run(true)} /></Fit>
+            <Fit><Button label="Stop" variant="secondary" disabled={stop.isPending} onPress={() => stop.mutate(false)} /></Fit>
+            <Fit><Button label="Stop and remove synced data" variant="secondary" disabled={stop.isPending} onPress={() => stop.mutate(true)} /></Fit>
+          </View>
+        </>
+      ) : (
+        <>
+          <Text style={text.body}>
+            Bring in steps, sleep, workouts, water and weight from {SYNC_APP_NAME}. Read only: nothing is written back, and you choose
+            what to share.
+          </Text>
+          <View style={{ flexDirection: 'row' }}>
+            <Button label={busy ? 'Connecting…' : `Connect ${SYNC_APP_NAME}`} icon="link-outline" disabled={busy} onPress={() => run(true)} />
+          </View>
+        </>
+      )}
+    </Card>
+  );
+}
 
 function Settings({ profile }: { profile: HealthProfile }) {
   const update = useUpdateHealthProfile();
@@ -454,6 +619,11 @@ function Today({ profile }: { profile: HealthProfile }) {
   return (
     <View style={{ gap: 20 }}>
       <Goals4 today={t} />
+      <View style={styles.inline}>
+        <Fit><Button label="Weekly report" icon="document-text-outline" variant="secondary" onPress={() => router.push('/health/report')} /></Fit>
+        <Fit><Button label="Workout plan" icon="barbell-outline" variant="secondary" onPress={() => router.push('/health/workout')} /></Fit>
+      </View>
+      <PlainWords aiOn={profile.ai_tips} />
       <QuickLog />
       <View style={[styles.columns, !wide && { flexDirection: 'column' }]}>
         <View style={styles.column}>
@@ -507,7 +677,7 @@ function Today({ profile }: { profile: HealthProfile }) {
           </View>
           <Card>
             {t.tips.length ? t.tips.map((tip, i) => {
-              const look = TIP_ICON[tip.key] ?? TIP_ICON.water;
+              const look = TIP_ICON[tip.key] ?? (tip.source === 'ai' ? TIP_ICON.ai : TIP_ICON.water);
               return (
                 <Row key={tip.key} last={i === t.tips.length - 1}>
                   <View style={[styles.tileIcon, { backgroundColor: look.bg }]}>
@@ -517,6 +687,7 @@ function Today({ profile }: { profile: HealthProfile }) {
                     <Text style={text.strong}>{tip.title}</Text>
                     <Text style={text.muted}>{tip.why}</Text>
                   </View>
+                  {tip.source === 'ai' && <Pill label="AI" color={VIOLET} bg="#ebe4f5" />}
                 </Row>
               );
             }) : (
@@ -552,6 +723,7 @@ function Today({ profile }: { profile: HealthProfile }) {
             )}
           </Card>
 
+          {Platform.OS !== 'web' && <PhoneSync profile={profile} />}
           <Settings profile={profile} />
         </View>
       </View>
@@ -616,5 +788,6 @@ const styles = StyleSheet.create({
   barLabel: { fontSize: 12, color: colors.muted, height: 16 },
   dateBox: { width: 50, height: 54, borderRadius: 14, backgroundColor: ROSE_SOFT, alignItems: 'center', justifyContent: 'center' },
   dateMon: { fontSize: 11, fontWeight: '700', color: '#7d2239', letterSpacing: 0.6 },
+  draft: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: colors.bg },
   dateDay: { fontSize: 20, fontWeight: '700', color: '#7d2239', lineHeight: 22 },
 });

@@ -113,7 +113,11 @@ export default function Login() {
             <Text style={styles.googleText}>Continue with Google</Text>
           </Pressable>
           {!googleReady && (
-            <Text style={styles.note}>Google sign-in needs EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in mobile/.env.</Text>
+            <Text style={styles.note}>
+              {Platform.OS === 'web'
+                ? 'Google sign-in is available in the iOS and Android apps. On web, use your email and password.'
+                : 'Google sign-in needs EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in mobile/.env.'}
+            </Text>
           )}
           {__DEV__ && (
             <Pressable accessibilityRole="button" disabled={busy} onPress={devLogin} style={styles.dev}>

@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import { GOOGLE_WEB_CLIENT_ID } from './config';
 
 type GoogleModule = typeof import('@react-native-google-signin/google-signin');
@@ -7,6 +9,7 @@ let cached: GoogleModule | null | undefined;
 /** Loads the native module lazily: Expo Go doesn't include it, so the app must not crash there. */
 function load(): GoogleModule | null {
   if (cached !== undefined) return cached;
+  if (Platform.OS === 'web') return (cached = null);
   if (!GOOGLE_WEB_CLIENT_ID) return (cached = null);
   try {
     // Lazy require on purpose: the native module is missing in Expo Go and must not crash it.
@@ -29,6 +32,9 @@ export function isGoogleSignInAvailable(): boolean {
 
 /** Returns a Google ID token, or null if the user cancelled. */
 export async function getGoogleIdToken(): Promise<string | null> {
+  if (Platform.OS === 'web') {
+    throw new Error('Google sign-in is only available in the iOS and Android apps.');
+  }
   const mod = load();
   if (!mod) throw new Error('Google sign-in needs EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID and a development build.');
   await mod.GoogleSignin.hasPlayServices();

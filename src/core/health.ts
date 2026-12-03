@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from './api';
+import type { SyncItem, SyncSource } from './health-sync';
 
 export type HealthProfile = {
   enabled: boolean;
@@ -11,9 +12,12 @@ export type HealthProfile = {
   exercise_goal_min: number;
   include_in_brief: boolean;
   ai_tips: boolean;
+  steps_goal: number;
+  sync_source: SyncSource | null;
+  last_synced_at: string | null;
 };
 
-export type LogKind = 'water' | 'meal' | 'sleep' | 'exercise' | 'weight' | 'mood';
+export type LogKind = 'water' | 'meal' | 'sleep' | 'exercise' | 'weight' | 'mood' | 'steps';
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
 export type HealthLog = {
@@ -45,7 +49,7 @@ export type Appointment = {
   status: 'upcoming' | 'done' | 'cancelled';
 };
 
-export type Tip = { key: string; title: string; why: string };
+export type Tip = { key: string; title: string; why: string; source: 'ai' | 'rule' };
 
 export type HealthToday = {
   date: string;
@@ -53,6 +57,7 @@ export type HealthToday = {
   water_ml: number;
   exercise_min: number;
   sleep_min: number | null;
+  steps: number;
   meals: HealthLog[];
   doses: Dose[];
   tips: Tip[];
@@ -61,7 +66,31 @@ export type HealthToday = {
   refills: string[];
 };
 
-export type HealthDay = { date: string; water_ml: number; exercise_min: number; sleep_min: number | null };
+export type HealthDay = { date: string; water_ml: number; exercise_min: number; sleep_min: number | null; steps: number };
+
+/** A draft from plain words; post it (without `label`) to log it. */
+export type LogDraft = LogInput & { label: string };
+
+export type WorkoutGoal = 'general' | 'strength' | 'endurance' | 'flexibility';
+export type WorkoutInput = { goal: WorkoutGoal; days: number[]; time: string; minutes: number; weeks: number };
+export type WorkoutProposal = {
+  approval_id: string;
+  summary: string;
+  sessions: { title: string; minutes: number; due_at: string }[];
+};
+
+export type HealthReport = {
+  start: string;
+  end: string;
+  days: HealthDay[];
+  goals: { water_ml: number; sleep_min: number; exercise_min: number; steps: number };
+  averages: { water_ml: number | null; sleep_min: number | null; exercise_min: number | null; steps: number | null };
+  goal_days: { water: number; sleep: number; exercise: number; steps: number | null };
+  doses: { taken: number; total: number };
+  appointments_next_week: number;
+  highlights: string[];
+  disclaimer: string;
+};
 
 export type DayMark = { date: string; status: 'taken' | 'late' | 'missed' | 'skipped' | 'pending' | 'none' };
 
@@ -147,7 +176,7 @@ export function useHealthWeek(enabled: boolean) {
 
 const LOGGED: Record<LogKind, string> = {
   water: 'Water logged', meal: 'Meal logged', sleep: 'Sleep logged', exercise: 'Exercise logged',
-  weight: 'Weight logged', mood: 'Mood logged',
+  weight: 'Weight logged', mood: 'Mood logged', steps: 'Steps logged',
 };
 
 export function useAddLog() {
@@ -260,6 +289,60 @@ export function useDeleteAppointment() {
   });
 }
 
+export function useParseHealthText() {
+  return useMutation({
+    mutationFn: (text: string) =>
+      api.post<{ entries: LogDraft[]; used_ai: boolean }>('/api/v1/health/parse', { text }).then((r) => r.data),
+  });
+}
+
+/** Logs every kept draft, then refreshes once. */
+export function useLogDrafts() {
+  const refresh = useRefresh();
+  return useMutation({
+    meta: { success: (v: LogDraft[]) => (v.length === 1 ? v[0].label : `${v.length} entries logged`) },
+    mutationFn: async (drafts: LogDraft[]) => {
+      for (const { label: _label, ...body } of drafts) await api.post('/api/v1/health/logs', body);
+    },
+    onSuccess: refresh,
+  });
+}
+
+export function useProposeWorkout() {
+  const qc = useQueryClient();
+  return useMutation({
+    meta: { success: 'Plan sent to Approvals' },
+    mutationFn: (body: WorkoutInput) => api.post<WorkoutProposal>('/api/v1/health/workout-plan', body).then((r) => r.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['approvals'] }),
+  });
+}
+
+export function useHealthReport(weeksBack: number) {
+  return useQuery({
+    queryKey: ['health', 'report', weeksBack],
+    queryFn: () => api.get<HealthReport>('/api/v1/health/report', { params: { weeks_back: weeksBack } }).then((r) => r.data),
+  });
+}
+
+export function useSyncHealth() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (body: { source: SyncSource; items: SyncItem[] }) =>
+      api.post<{ received: number; saved: number; last_synced_at: string }>('/api/v1/health/sync', body).then((r) => r.data),
+    onSuccess: refresh,
+  });
+}
+
+export function useStopSync() {
+  const refresh = useRefresh();
+  return useMutation({
+    meta: { success: (removeData: boolean) => (removeData ? 'Sync stopped and synced data removed' : 'Sync stopped') },
+    mutationFn: (removeData: boolean) =>
+      api.delete<HealthProfile>('/api/v1/health/sync', { params: { remove_data: removeData } }).then((r) => r.data),
+    onSuccess: refresh,
+  });
+}
+
 // ---- small helpers shared by the screens ----
 
 export const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -272,7 +355,8 @@ export function minutesText(min: number | null | undefined): string {
 }
 
 export function litres(ml: number): string {
-  return `${(ml / 1000).toFixed(ml % 1000 === 0 ? 0 : 2).replace(/0$/, '')} L`;
+  const l = (ml / 1000).toFixed(ml % 1000 === 0 ? 0 : 2);
+  return `${l.includes('.') ? l.replace(/0$/, '') : l} L`;
 }
 
 export function timeOf(iso: string): string {

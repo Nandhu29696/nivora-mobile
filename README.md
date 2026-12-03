@@ -91,7 +91,7 @@ Phones and narrow windows keep the app layout. Web-only behaviour is behind `Pla
 
 - **Run locally:** `npx expo start --web` (http://localhost:8081). The API must allow that origin (`CORS_ALLOWED_ORIGINS`).
 - **Build for production:** `scripts/build-web.sh https://your-domain`. This writes `dist/` with `robots.txt`, `sitemap.xml` and link-preview tags for that domain. Serve it with the backend's deploy stack (see its `docs/deploy.md`, step 8).
-- **Sign-in:** on the web, sign-in uses a secure httpOnly cookie that the server sets. Nothing sensitive is stored in the browser.
+- **Sign-in:** on the web, email/password sign-in uses a secure httpOnly cookie that the server sets. Google sign-in is available in the iOS and Android apps only. Nothing sensitive is stored in the browser.
 - **Contact address:** set `EXPO_PUBLIC_CONTACT_EMAIL` for the Contact page.
 - **Page template:** `public/index.html` holds the meta tags. `public/` also holds the icons, manifest and link-preview image.
 

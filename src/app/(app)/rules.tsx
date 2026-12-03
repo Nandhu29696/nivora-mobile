@@ -13,8 +13,9 @@ const EXAMPLES = [
   'Every Friday at 17:00 remind me to plan the weekend',
   'Tell me if rain is forecast on Mondays and Wednesdays',
   'Tell me when email from my landlord arrives',
+  'At 20:00 tell me if my water is under 1.5 L',
 ];
-const KIND_AGENT: Record<RuleKind, keyof typeof AGENTS> = { reminder: 'task', weather: 'weather', email: 'email' };
+const KIND_AGENT: Record<RuleKind, keyof typeof AGENTS> = { reminder: 'task', weather: 'weather', email: 'email', health: 'health' };
 
 function RuleRow({ rule, last }: { rule: Rule; last: boolean }) {
   const update = useUpdateRule();
@@ -106,7 +107,7 @@ export default function Rules() {
         <Text style={text.muted}>No rules yet.</Text>
       )}
       <Text style={text.muted}>
-        Rules only send you alerts. They never send, buy, change or delete anything. Weather rules check the evening before; email rules need Gmail connected.
+        Rules only send you alerts. They never send, buy, change or delete anything. Weather rules check the evening before; email rules need Gmail connected; health rules need the Health agent on.
       </Text>
       </View>
       </View>
