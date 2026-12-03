@@ -6,12 +6,19 @@
 export type SyncSource = 'health_connect' | 'healthkit';
 
 export type SyncItem = {
-  kind: 'water' | 'sleep' | 'exercise' | 'weight' | 'steps';
+  kind: 'water' | 'sleep' | 'exercise' | 'weight' | 'steps' | 'heart_rate' | 'oxygen';
   external_id: string;
   start?: string;
   end: string;
+  /** heart_rate: the day's average bpm; oxygen: the day's average SpO2 %. */
   amount: number;
   title?: string;
+  /** heart_rate only: the day's lowest, highest and resting bpm. */
+  min?: number;
+  max?: number;
+  resting?: number;
+  /** The watch or app that recorded it, e.g. "Galaxy Watch" or "Fitbit". */
+  origin?: string;
 };
 
 export type SyncAvailability = 'available' | 'needs_update' | 'unavailable';

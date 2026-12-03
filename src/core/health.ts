@@ -15,6 +15,20 @@ export type HealthProfile = {
   steps_goal: number;
   sync_source: SyncSource | null;
   last_synced_at: string | null;
+  /** Watches, rings and apps whose data came in through the phone. */
+  devices: HealthDevice[];
+};
+
+export type HealthDevice = { name: string; last_seen: string; kinds: string[] };
+
+export type HeartRateDay = { day: string; avg: number; min: number | null; max: number | null; resting: number | null };
+
+export type Vitals = {
+  heart_rate: HeartRateDay | null;
+  /** Average blood oxygen (SpO2) %, latest day. */
+  oxygen: number | null;
+  oxygen_day: string | null;
+  heart_week: HeartRateDay[];
 };
 
 export type LogKind = 'water' | 'meal' | 'sleep' | 'exercise' | 'weight' | 'mood' | 'steps';
@@ -64,6 +78,7 @@ export type HealthToday = {
   disclaimer: string;
   appointments: Appointment[];
   refills: string[];
+  vitals: Vitals;
 };
 
 export type HealthDay = { date: string; water_ml: number; exercise_min: number; sleep_min: number | null; steps: number };

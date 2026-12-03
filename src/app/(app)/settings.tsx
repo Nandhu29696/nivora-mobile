@@ -30,8 +30,8 @@ const META: Record<Integration['service'], {
 }> = {
   calendar: {
     title: 'Google Calendar', icon: 'calendar-outline',
-    active: "Today's events appear in your schedule. Personal AI Agent only reads events and never changes your calendar.",
-    idle: 'See your calendar events next to your tasks. Read-only: Personal AI Agent never changes your calendar.',
+    active: 'Meetings and activities are added to your tasks and shown on the Calendar page. Read-only: your calendar is never changed.',
+    idle: 'Meetings and activities from Google Calendar are added to your tasks and shown on a calendar. Read-only: your calendar is never changed.',
     accent: '#0e7a6c', soft: '#e1f3ee', access: 'Read-only calendar access',
   },
   gmail: {

@@ -32,7 +32,10 @@
         "android.permission.health.READ_SLEEP",
         "android.permission.health.READ_EXERCISE",
         "android.permission.health.READ_HYDRATION",
-        "android.permission.health.READ_WEIGHT"
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_HEART_RATE",
+        "android.permission.health.READ_RESTING_HEART_RATE",
+        "android.permission.health.READ_OXYGEN_SATURATION"
       ]
     },
     "web": {
@@ -54,7 +57,7 @@
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "Personal AI Agent reads your steps, sleep, workouts, water and weight to fill in your Health page. Nothing is written to Apple Health.",
+          "NSHealthShareUsageDescription": "Personal AI Agent reads your steps, sleep, workouts, water, weight, heart rate and blood oxygen (for example from an Apple Watch) to fill in your Health page. Nothing is written to Apple Health.",
           "NSHealthUpdateUsageDescription": false,
           "background": false
         }

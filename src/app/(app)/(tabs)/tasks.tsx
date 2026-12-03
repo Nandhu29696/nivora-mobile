@@ -5,7 +5,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { Card, Pill, Row, Screen, SectionTitle, go, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import {
-  formatDue,
+  fromCalendar,
+  taskWhen,
   useApprovals,
   useCreateTask,
   useProposeReminder,
@@ -76,9 +77,11 @@ function TaskRow({ task, last }: { task: Task; last: boolean }) {
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={[text.strong, done && styles.doneText]}>{task.title}</Text>
           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-            <Text style={text.muted}>{formatDue(task.due_at)}{task.priority === 'high' ? ' · High' : ''}</Text>
-            {source && <Pill label={`from ${source.short}`} color={source.color} bg={source.soft} />}
+            <Text style={text.muted}>{taskWhen(task)}{task.priority === 'high' ? ' · High' : ''}</Text>
+            {fromCalendar(task) ? <Pill label="Calendar" color="#1a5fb4" bg="#e3edfb" />
+              : source && <Pill label={`from ${source.short}`} color={source.color} bg={source.soft} />}
           </View>
+          {fromCalendar(task) && !!task.location && <Text style={text.muted} numberOfLines={1}>{task.location}</Text>}
         </View>
         {!done && (
           <Pressable accessibilityRole="button" accessibilityLabel={`Remind me about ${task.title}`}
@@ -171,6 +174,10 @@ function TasksMobile() {
 
       <View style={styles.chips}>
         {VIEWS.map((v) => <Chip key={v.key} label={v.label} active={view === v.key} onPress={() => setView(v.key)} />)}
+        <Pressable accessibilityRole="link" onPress={go('/calendar')} style={styles.calLink}>
+          <Ionicons name="calendar-number-outline" size={16} color="#1a5fb4" />
+          <Text style={styles.calLinkText}>Calendar</Text>
+        </Pressable>
       </View>
 
       {view === 'today' && !!overdue.data?.length && (
@@ -195,6 +202,8 @@ function TasksMobile() {
 }
 
 const styles = StyleSheet.create({
+  calLink: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 99, backgroundColor: '#e3edfb' },
+  calLinkText: { fontSize: 14, fontWeight: '600', color: '#1a5fb4' },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
   doneText: { textDecorationLine: 'line-through', color: colors.muted },
   bell: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },

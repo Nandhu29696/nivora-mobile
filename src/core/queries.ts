@@ -13,7 +13,13 @@ export type Task = {
   status: 'open' | 'done';
   source_agent: string;
   completed_at: string | null;
+  /** 'google_calendar' for tasks copied from a calendar event. */
+  external_source?: string | null;
+  ends_at?: string | null;
+  location?: string | null;
 };
+
+export const fromCalendar = (t: Task) => t.external_source === 'google_calendar';
 
 export type TaskSummary = { overdue: number; today_open: number; today_done: number; upcoming: number; someday: number };
 
@@ -45,6 +51,16 @@ export type Agenda = {
   reminders: Reminder[];
   calendar_status: CalendarStatus;
   events: CalendarEvent[];
+};
+
+export type CalendarData = {
+  status: CalendarStatus;
+  sync_to_tasks: boolean;
+  synced_at: string | null;
+  timezone: string;
+  events: CalendarEvent[];
+  /** Your own dated tasks in the range (calendar copies are the events). */
+  tasks: Task[];
 };
 
 export type Integration = {
@@ -96,6 +112,30 @@ export const useTaskSummary = () =>
 
 export const useAgenda = () => useQuery({ queryKey: ['agenda'], queryFn: () => get<Agenda>('/api/v1/agenda') });
 
+export const useCalendar = (start: Date, end: Date) =>
+  useQuery({
+    queryKey: ['calendar', start.toISOString(), end.toISOString()],
+    queryFn: () => get<CalendarData>(`/api/v1/calendar?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`),
+  });
+
+export function useCalendarSync() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    meta: { success: 'Calendar synced' },
+    mutationFn: () => api.post<CalendarData>('/api/v1/calendar/sync').then((r) => r.data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCalendarSettings() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    meta: { success: (v: { sync_to_tasks: boolean }) => (v.sync_to_tasks ? 'Events will appear in your tasks' : 'Events removed from your tasks') },
+    mutationFn: (body: { sync_to_tasks: boolean }) => api.put<CalendarData>('/api/v1/calendar/settings', body).then((r) => r.data),
+    onSuccess: invalidate,
+  });
+}
+
 export const useApprovals = () =>
   useQuery({ queryKey: ['approvals'], queryFn: () => get<Approval[]>('/api/v1/approvals') });
 
@@ -112,7 +152,7 @@ export const usePreferences = () =>
 function useInvalidate() {
   const qc = useQueryClient();
   return () =>
-    Promise.all(['tasks', 'agenda', 'approvals', 'reminders', 'notifications', 'trip'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+    Promise.all(['tasks', 'agenda', 'calendar', 'approvals', 'reminders', 'notifications', 'trip'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
 export function useCreateTask() {
@@ -247,6 +287,13 @@ export function useDisconnect() {
 
 export function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+}
+
+/** When a task is: "Today 10:00–10:30" for meetings, "Fri 5 Dec · all day" for all-day events. */
+export function taskWhen(t: Task): string {
+  if (!t.due_at) return 'No date';
+  if (fromCalendar(t) && t.notes === 'All day') return formatDue(t.due_at).replace(/ \d{1,2}:\d{2}.*$/, '') + ' · all day';
+  return t.ends_at ? `${formatDue(t.due_at)}–${formatTime(t.ends_at)}` : formatDue(t.due_at);
 }
 
 export function formatDue(iso: string | null): string {

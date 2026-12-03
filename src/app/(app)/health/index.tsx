@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { DevicesCard, VitalsCard } from '@/components/health-devices';
 import { Button, Card, Pill, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import {
@@ -547,10 +548,10 @@ function PhoneSync({ profile }: { profile: HealthProfile }) {
 
   if (!SYNC_SOURCE) return null;
   return (
-    <Card style={{ padding: 18, gap: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Ionicons name="sync-outline" size={18} color={colors.body} />
-        <Text style={[styles.cardTitle, { flex: 1 }]}>Phone sync</Text>
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Ionicons name="sync-outline" size={16} color={colors.body} />
+        <Text style={[text.strong, { flex: 1 }]}>Phone sync</Text>
         {connected && <Pill label="On" color={colors.accentDark} bg={colors.accentSoft} />}
       </View>
       {avail === null ? <ActivityIndicator color={colors.accent} /> : avail === 'needs_update' ? (
@@ -560,7 +561,7 @@ function PhoneSync({ profile }: { profile: HealthProfile }) {
       ) : connected ? (
         <>
           <Text style={text.body}>
-            Steps, sleep, workouts, water and weight come in from {SYNC_APP_NAME}.
+            Steps, sleep, workouts, water, weight, heart rate and blood oxygen come in from {SYNC_APP_NAME}.
             {profile.last_synced_at ? ` Last synced ${timeOf(profile.last_synced_at)}.` : ''}
           </Text>
           <View style={styles.inline}>
@@ -572,15 +573,15 @@ function PhoneSync({ profile }: { profile: HealthProfile }) {
       ) : (
         <>
           <Text style={text.body}>
-            Bring in steps, sleep, workouts, water and weight from {SYNC_APP_NAME}. Read only: nothing is written back, and you choose
-            what to share.
+            Bring in steps, sleep, workouts, water, weight, heart rate and blood oxygen from {SYNC_APP_NAME}, including what your
+            watch records. Read only: nothing is written back, and you choose what to share.
           </Text>
           <View style={{ flexDirection: 'row' }}>
             <Button label={busy ? 'Connecting…' : `Connect ${SYNC_APP_NAME}`} icon="link-outline" disabled={busy} onPress={() => run(true)} />
           </View>
         </>
       )}
-    </Card>
+    </View>
   );
 }
 
@@ -669,6 +670,7 @@ function Today({ profile }: { profile: HealthProfile }) {
         </View>
 
         <View style={styles.column}>
+          <VitalsCard vitals={t.vitals} />
           {week.data && <SleepChart days={week.data} goal={t.goals.sleep_goal_min} />}
 
           <View style={styles.sectionHead}>
@@ -723,7 +725,7 @@ function Today({ profile }: { profile: HealthProfile }) {
             )}
           </Card>
 
-          {Platform.OS !== 'web' && <PhoneSync profile={profile} />}
+          <DevicesCard profile={profile} sync={Platform.OS !== 'web' ? <PhoneSync profile={profile} /> : undefined} />
           <Settings profile={profile} />
         </View>
       </View>

@@ -9,7 +9,7 @@ import {
 } from '@kingstinct/react-native-healthkit';
 
 import type { SyncAvailability, SyncItem, SyncSource } from './health-sync';
-import { dayWindows, minutesBetween, sleepOk, stepsItem } from './health-sync-shared';
+import { appleSourceName, dayWindows, minutesBetween, sleepOk, stepsItem } from './health-sync-shared';
 
 export type { SyncAvailability, SyncItem, SyncSource } from './health-sync';
 
@@ -20,6 +20,9 @@ const STEPS = 'HKQuantityTypeIdentifierStepCount';
 const WATER = 'HKQuantityTypeIdentifierDietaryWater';
 const WEIGHT = 'HKQuantityTypeIdentifierBodyMass';
 const SLEEP = 'HKCategoryTypeIdentifierSleepAnalysis';
+const HEART = 'HKQuantityTypeIdentifierHeartRate';
+const RESTING = 'HKQuantityTypeIdentifierRestingHeartRate';
+const OXYGEN = 'HKQuantityTypeIdentifierOxygenSaturation';
 // Sleep analysis values that are sleep: unspecified, core, deep, REM (not in bed or awake).
 const ASLEEP = new Set([1, 3, 4, 5]);
 const SAME_NIGHT_GAP_MIN = 60;
@@ -37,7 +40,7 @@ export async function syncAvailability(): Promise<SyncAvailability> {
 export async function requestSyncAccess(): Promise<boolean> {
   // Apple never says which kinds were refused; reading just returns nothing for them.
   authorized = await requestAuthorization({
-    toRead: [STEPS, WATER, WEIGHT, SLEEP, 'HKWorkoutTypeIdentifier'],
+    toRead: [STEPS, WATER, WEIGHT, SLEEP, HEART, RESTING, OXYGEN, 'HKWorkoutTypeIdentifier'],
   });
   return authorized;
 }
@@ -64,7 +67,7 @@ export async function readRecent(days = 7): Promise<SyncItem[]> {
         filter: { date: { startDate: w.start, endDate: w.end } }, unit: 'count',
       });
       const item = stepsItem(w.day, w.end, res.sumQuantity?.quantity ?? 0);
-      if (item) items.push(item);
+      if (item) items.push({ ...item, origin: watchFirst(res.sources) });
     } catch {
       break;
     }
@@ -104,7 +107,47 @@ export async function readRecent(days = 7): Promise<SyncItem[]> {
     if (s.quantity > 0) items.push({ kind: 'water', external_id: s.uuid, end: new Date(s.endDate).toISOString(), amount: Math.round(s.quantity) });
   }
   for (const s of await safe(() => queryQuantitySamples(WEIGHT, { limit: 0, unit: 'kg', filter: { date } }))) {
-    items.push({ kind: 'weight', external_id: s.uuid, end: new Date(s.endDate).toISOString(), amount: Math.round(s.quantity * 10) / 10 });
+    items.push({ kind: 'weight', external_id: s.uuid, end: new Date(s.endDate).toISOString(), amount: Math.round(s.quantity * 10) / 10,
+      origin: appleSourceName(s.sourceRevision?.source.name) });
+  }
+
+  // Heart rate, resting heart rate and blood oxygen (mostly from an Apple Watch): one figure per day.
+  for (const w of windows) {
+    const filter = { date: { startDate: w.start, endDate: w.end } };
+    try {
+      const hr = await queryStatisticsForQuantity(HEART, ['discreteAverage', 'discreteMin', 'discreteMax'], { filter, unit: 'count/min' });
+      const avg = hr.averageQuantity?.quantity;
+      if (avg) {
+        let resting: number | undefined;
+        try {
+          const rest = await queryStatisticsForQuantity(RESTING, ['discreteAverage'], { filter, unit: 'count/min' });
+          resting = rest.averageQuantity?.quantity ? Math.round(rest.averageQuantity.quantity) : undefined;
+        } catch {
+          // not allowed or not recorded
+        }
+        items.push({ kind: 'heart_rate', external_id: `hr:${w.day}`, end: w.end.toISOString(), amount: Math.round(avg),
+          min: hr.minimumQuantity ? Math.round(hr.minimumQuantity.quantity) : undefined,
+          max: hr.maximumQuantity ? Math.round(hr.maximumQuantity.quantity) : undefined,
+          resting, origin: watchFirst(hr.sources) });
+      }
+    } catch {
+      // heart rate not allowed
+    }
+    try {
+      const o2 = await queryStatisticsForQuantity(OXYGEN, ['discreteAverage'], { filter, unit: '%' });
+      const value = o2.averageQuantity?.quantity;
+      // Apple gives a fraction (0.97); the server wants a percentage.
+      if (value) items.push({ kind: 'oxygen', external_id: `spo2:${w.day}`, end: w.end.toISOString(),
+        amount: Math.round((value <= 1 ? value * 100 : value) * 10) / 10, origin: watchFirst(o2.sources) });
+    } catch {
+      // blood oxygen not allowed
+    }
   }
   return items;
+}
+
+/** A watch is the more useful name when both the phone and the watch counted. */
+function watchFirst(sources: readonly { name: string }[] | undefined): string | undefined {
+  const names = (sources ?? []).map((s) => appleSourceName(s.name)).filter((n): n is string => !!n);
+  return names.find((n) => n !== 'iPhone') ?? names[0];
 }

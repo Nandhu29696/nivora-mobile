@@ -8,6 +8,8 @@ import { Button, Card, Chip, Pill, Screen, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import {
   formatDue,
+  fromCalendar,
+  taskWhen,
   useBulkTasks,
   useCreateTask,
   useDeleteTask,
@@ -30,6 +32,7 @@ const VIEWS: { key: TaskView; label: string; icon: React.ComponentProps<typeof I
   { key: 'done', label: 'Done', icon: 'checkmark-done-outline' },
 ];
 const PRIORITIES: Task['priority'][] = ['high', 'normal', 'low'];
+const CAL = { color: '#1a5fb4', soft: '#e3edfb' };
 const PRIORITY_TONE: Record<Task['priority'], { color: string; bg: string; label: string }> = {
   high: { color: colors.danger, bg: colors.dangerSoft, label: 'High' },
   normal: { color: colors.body, bg: colors.chip, label: 'Normal' },
@@ -110,6 +113,7 @@ function Detail({ task, onClose }: { task: Task; onClose: () => void }) {
   const remind = useProposeReminder();
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? '');
+  const cal = fromCalendar(task);
   const dirty = title.trim() !== task.title || notes !== (task.notes ?? '');
   const done = task.status === 'done';
 
@@ -121,7 +125,19 @@ function Detail({ task, onClose }: { task: Task; onClose: () => void }) {
           <Ionicons name="close" size={22} color={colors.fg} />
         </Pressable>
       </View>
+      {cal ? (
+        <>
+          <Text style={styles.detailTitle}>{task.title}</Text>
+          <Text style={text.body}>{taskWhen(task)}{task.location ? `
+${task.location}` : ''}</Text>
+          <View style={styles.calNote}>
+            <Ionicons name="calendar-outline" size={16} color={CAL.color} />
+            <Text style={[text.muted, { flex: 1 }]}>From Google Calendar. Change or cancel it there and this task follows.</Text>
+          </View>
+        </>
+      ) : (
       <TextInput value={title} onChangeText={setTitle} style={styles.detailTitle} accessibilityLabel="Task title" multiline />
+      )}
       <TextInput value={notes} onChangeText={setNotes} placeholder="Notes" placeholderTextColor={colors.muted}
         style={styles.notes} multiline accessibilityLabel="Task notes" />
       {dirty && (
@@ -129,12 +145,16 @@ function Detail({ task, onClose }: { task: Task; onClose: () => void }) {
           onPress={() => update.mutate({ id: task.id, title: title.trim(), notes: notes || null })} />
       )}
 
-      <Text style={styles.detailLabel}>Due · {task.due_at ? formatDue(task.due_at) : 'no date'}</Text>
-      <View style={styles.wrap}>
-        {DUE_CHOICES.map((d) => (
-          <Chip key={d.label} label={d.label} onPress={() => update.mutate({ id: task.id, due_at: d.value() })} />
-        ))}
-      </View>
+      {!cal && (
+        <>
+          <Text style={styles.detailLabel}>Due · {task.due_at ? formatDue(task.due_at) : 'no date'}</Text>
+          <View style={styles.wrap}>
+            {DUE_CHOICES.map((d) => (
+              <Chip key={d.label} label={d.label} onPress={() => update.mutate({ id: task.id, due_at: d.value() })} />
+            ))}
+          </View>
+        </>
+      )}
       <Text style={styles.detailLabel}>Priority</Text>
       <View style={styles.wrap}>
         {PRIORITIES.map((p) => (
@@ -156,10 +176,12 @@ function Detail({ task, onClose }: { task: Task; onClose: () => void }) {
       {(update.error || remove.error || remind.error) && (
         <Text style={styles.error}>{errorMessage(update.error ?? remove.error ?? remind.error)}</Text>
       )}
-      <Text style={text.muted}>
-        {AGENTS[(task.source_agent in AGENTS ? task.source_agent : 'task') as AgentKey].title}
-        {task.source_agent === 'user' ? ' · added by you' : ''}
-      </Text>
+      {!cal && (
+        <Text style={text.muted}>
+          {AGENTS[(task.source_agent in AGENTS ? task.source_agent : 'task') as AgentKey].title}
+          {task.source_agent === 'user' ? ' · added by you' : ''}
+        </Text>
+      )}
     </Card>
   );
 }
@@ -227,6 +249,12 @@ export function TasksDesktop() {
               </Pressable>
             );
           })}
+          <Pressable accessibilityRole="link" onPress={() => router.push('/calendar')}
+            style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.sideItem, styles.sideLink, hovered && styles.sideHover]}>
+            <Ionicons name="calendar-number-outline" size={18} color={colors.body} />
+            <Text style={styles.sideText}>Calendar</Text>
+            <Ionicons name="arrow-forward" size={15} color={colors.muted} style={{ transform: [{ rotate: '-45deg' }] }} />
+          </Pressable>
         </View>
 
         <View style={styles.main}>
@@ -285,25 +313,30 @@ export function TasksDesktop() {
                     <Pressable accessibilityRole="button" accessibilityLabel={`Open ${t.title}`} onPress={() => openTask(isOpen ? undefined : t.id)}>
                       <Text style={[styles.title, t.status === 'done' && styles.doneText]} numberOfLines={1}>{t.title}</Text>
                     </Pressable>
-                    {!!t.notes && <Text style={text.muted} numberOfLines={1}>{t.notes}</Text>}
+                    {fromCalendar(t) ? (
+                      !!t.location && <Text style={text.muted} numberOfLines={1}>{t.location}</Text>
+                    ) : !!t.notes && <Text style={text.muted} numberOfLines={1}>{t.notes}</Text>}
                   </View>
                   <View style={styles.colDue}>
                     {overdue ? (
                       <View style={styles.overdue}>
                         <Ionicons name="alert-circle" size={13} color={colors.danger} />
-                        <Text style={styles.overdueText} numberOfLines={1}>{formatDue(t.due_at as string)}</Text>
+                        <Text style={styles.overdueText} numberOfLines={1}>{taskWhen(t)}</Text>
                       </View>
-                    ) : <Text style={styles.cell} numberOfLines={1}>{t.due_at ? formatDue(t.due_at) : '—'}</Text>}
+                    ) : <Text style={styles.cell} numberOfLines={1}>{t.due_at ? taskWhen(t) : '—'}</Text>}
                   </View>
                   <View style={styles.colPri}>
                     <Pill label={PRIORITY_TONE[t.priority].label} color={PRIORITY_TONE[t.priority].color} bg={PRIORITY_TONE[t.priority].bg} />
                   </View>
                   {!open && (
                     <View style={[styles.colFrom, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
-                      <View style={[styles.fromIcon, { backgroundColor: AGENTS[agent].soft }]}>
-                        <Ionicons name={AGENTS[agent].icon} size={13} color={AGENTS[agent].color} />
+                      <View style={[styles.fromIcon, { backgroundColor: fromCalendar(t) ? CAL.soft : AGENTS[agent].soft }]}>
+                        <Ionicons name={fromCalendar(t) ? 'calendar-outline' : AGENTS[agent].icon} size={13}
+                          color={fromCalendar(t) ? CAL.color : AGENTS[agent].color} />
                       </View>
-                      <Text style={styles.cell} numberOfLines={1}>{t.source_agent === 'user' ? 'You' : AGENTS[agent].short}</Text>
+                      <Text style={styles.cell} numberOfLines={1}>
+                        {fromCalendar(t) ? 'Calendar' : t.source_agent === 'user' ? 'You' : AGENTS[agent].short}
+                      </Text>
                     </View>
                   )}
                   <View style={styles.colAct}>
@@ -332,6 +365,8 @@ const styles = StyleSheet.create({
   sideItem: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 11, borderRadius: radius.md },
   sideActive: { backgroundColor: colors.surface, ...shadow.card },
   sideHover: { backgroundColor: 'rgba(255,255,255,0.55)' },
+  sideLink: { marginTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.8)', borderRadius: 0, paddingTop: 14 },
+  calNote: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', padding: 10, borderRadius: radius.sm, backgroundColor: CAL.soft },
   sideText: { flex: 1, fontSize: 15, color: colors.body },
   sideCount: { minWidth: 26, paddingHorizontal: 7, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.7)', alignItems: 'center' },
   sideCountActive: { backgroundColor: colors.chip },
@@ -365,7 +400,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, fontWeight: '500', color: colors.fg },
   doneText: { color: colors.muted, textDecorationLine: 'line-through' },
   cell: { fontSize: 14, color: colors.body },
-  colDue: { width: 150 },
+  colDue: { width: 225 },
   colPri: { width: 84 },
   colFrom: { width: 96 },
   colAct: { width: 36, alignItems: 'flex-end' },
