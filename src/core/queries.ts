@@ -438,6 +438,7 @@ export type NewsStory = {
   published_at: string;
   sources: { name: string; url: string }[];
   reason: string | null;
+  image_url: string | null;
 };
 
 export type NewsPrefs = { topics: string[]; keywords: string[]; muted: string[]; digest_enabled: boolean; digest_time: string };
@@ -449,6 +450,7 @@ export const useNewsFeed = (topic: string | null) =>
   useQuery({
     queryKey: ['news', 'feed', topic ?? 'for-you'],
     queryFn: () => get<NewsStory[]>(`/api/v1/news/feed${topic ? `?topic=${topic}` : ''}`),
+    refetchInterval: 5 * 60_000,
   });
 
 export const useNewsPrefs = () => useQuery({ queryKey: ['news', 'prefs'], queryFn: () => get<NewsPrefs>('/api/v1/news/preferences') });

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Card, Pill, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
@@ -75,26 +75,73 @@ function Interests({ prefs, topics, onClose }: { prefs: NewsPrefs; topics: { key
   );
 }
 
-function StoryCard({ story, hero }: { story: NewsStory; hero: boolean }) {
+function timeLabel(iso: string) {
+  const d = new Date(iso);
+  return `${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${formatAgo(iso)}`;
+}
+
+function dayLabel(iso: string) {
+  const d = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return 'Today';
+  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+/** Stories are newest first; split them into Today, Yesterday, … */
+function byDay(stories: NewsStory[]) {
+  const groups: { label: string; stories: NewsStory[] }[] = [];
+  for (const s of stories) {
+    const label = dayLabel(s.published_at);
+    if (groups.at(-1)?.label !== label) groups.push({ label, stories: [] });
+    groups.at(-1)!.stories.push(s);
+  }
+  return groups;
+}
+
+const openStory = (url: string) => WebBrowser.openBrowserAsync(url);
+
+function StoryCard({ story, wide }: { story: NewsStory; wide: boolean }) {
   const topicLabel = story.topic.charAt(0).toUpperCase() + story.topic.slice(1);
+  const [main, ...more] = story.sources;
+  const [imageOk, setImageOk] = useState(true);
+  const image = story.image_url && imageOk ? (
+    <Image source={{ uri: story.image_url }} onError={() => setImageOk(false)} accessibilityIgnoresInvertColors
+      style={wide ? styles.thumb : styles.cover} resizeMode="cover" />
+  ) : null;
   return (
     <Card>
-      {hero && <View style={styles.hero}><Text style={[styles.category, { color: BROWN }]}>{topicLabel} · Top story</Text></View>}
-      <View style={{ padding: 14, gap: 8 }}>
-        {!hero && <Text style={[styles.category, { color: BROWN }]}>{topicLabel} · {formatAgo(story.published_at)}</Text>}
-        <Text style={hero ? styles.headline : text.strong}>{story.title}</Text>
-        {!!story.summary && <Text style={text.body}>{story.summary}</Text>}
-        {story.reason && <Pill label={story.reason} color={colors.accentDark} bg={colors.accentSoft} />}
+      <Pressable accessibilityRole="link" accessibilityLabel={`${story.title}. Read on ${main.name}`} onPress={() => openStory(main.url)}
+        style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.story, wide && styles.storyWide, hovered && styles.storyHover]}>
+        {!wide && image}
+        <View style={{ flex: 1, gap: 8, minWidth: 0 }}>
+          <Text style={styles.meta}>
+            <Text style={[styles.category, { color: BROWN }]}>{topicLabel}</Text>
+            {'  ·  '}{timeLabel(story.published_at)}
+          </Text>
+          <Text style={styles.title}>{story.title}</Text>
+          {!!story.summary && <Text style={styles.summary} numberOfLines={wide ? 4 : 5}>{story.summary}</Text>}
+          {story.reason && <View style={{ flexDirection: 'row' }}><Pill label={story.reason} color={colors.accentDark} bg={colors.accentSoft} /></View>}
+          <View style={styles.readRow}>
+            <Text style={styles.readText}>Read full story on {main.name}</Text>
+            <Ionicons name="open-outline" size={15} color={colors.accentDark} />
+          </View>
+        </View>
+        {wide && image}
+      </Pressable>
+      {more.length > 0 && (
         <View style={styles.sources}>
-          <Text style={text.muted}>{story.sources.length > 1 ? `${story.sources.length} sources:` : 'Source:'}</Text>
-          {story.sources.map((s) => (
+          <Text style={text.muted}>Also reported by</Text>
+          {more.map((s) => (
             <Pressable key={s.url} accessibilityRole="link" accessibilityLabel={`Read on ${s.name}`}
-              onPress={() => WebBrowser.openBrowserAsync(s.url)} style={styles.source}>
+              onPress={() => openStory(s.url)} style={styles.source}>
               <Text style={styles.sourceText}>{s.name}</Text>
             </Pressable>
           ))}
         </View>
-      </View>
+      )}
     </Card>
   );
 }
@@ -165,17 +212,19 @@ export default function News() {
             </Card>
           ) : (
             <>
-              <StoryCard story={stories[0]} hero />
-              {stories.length > 1 && <SectionTitle>More stories</SectionTitle>}
-              <View style={wide ? styles.storyGrid : undefined}>
-                {stories.slice(1, 15).map((s) => (
-                  <View key={s.id} style={wide ? styles.storyTile : undefined}><StoryCard story={s} hero={false} /></View>
-                ))}
-              </View>
+              <Text style={text.muted}>
+                Newest first · {stories.length} stories · updated {formatAgo(new Date(feed.dataUpdatedAt).toISOString())}
+              </Text>
+              {byDay(stories).map((g) => (
+                <View key={g.label} style={{ gap: 12 }}>
+                  <SectionTitle>{g.label}</SectionTitle>
+                  {g.stories.map((s) => <StoryCard key={s.id} story={s} wide={wide} />)}
+                </View>
+              ))}
             </>
           )}
           <Text style={text.muted}>
-            Personal AI Agent summarises each story from the linked sources and merges duplicate reports. Tap a source to read the original.
+            Personal AI Agent summarises each story from the linked sources and merges duplicate reports. Tap a story to read the original.
           </Text>
         </View>
       </View>
@@ -196,18 +245,24 @@ const styles = StyleSheet.create({
   topicCount: { fontSize: 12, color: colors.muted },
   feedContent: { gap: 16 },
   feedContentWide: { flex: 1, minWidth: 0 },
-  storyGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  storyTile: { width: '49%', minWidth: 280 },
+  story: { padding: 16, gap: 12, borderRadius: 18 },
+  storyWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 18, padding: 18 },
+  storyHover: { backgroundColor: '#fbfaf8' },
+  thumb: { width: 180, height: 120, borderRadius: 12, backgroundColor: colors.lineSoft },
+  cover: { width: '100%', height: 180, borderRadius: 12, backgroundColor: colors.lineSoft },
+  meta: { fontSize: 12, color: colors.muted },
+  title: { fontSize: 17, fontWeight: '700', color: colors.fg, lineHeight: 23 },
+  summary: { fontSize: 15, color: colors.body, lineHeight: 22 },
+  readRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  readText: { fontSize: 13, fontWeight: '600', color: colors.accentDark },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 36, paddingHorizontal: 12, borderRadius: 99, justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   chipText: { fontSize: 13, fontWeight: '600', color: colors.fg },
   input: { minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12, fontSize: 14, color: colors.fg, backgroundColor: colors.bg },
-  hero: { height: 72, backgroundColor: AGENTS.news.soft, justifyContent: 'flex-end', padding: 14 },
   category: { fontSize: 12, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase' },
-  headline: { fontSize: 18, fontWeight: '700', color: colors.fg, lineHeight: 24 },
-  sources: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
+  sources: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', paddingHorizontal: 16, paddingBottom: 14, marginTop: -4 },
   source: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
   sourceText: { fontSize: 12, fontWeight: '600', color: colors.accentDark },
   error: { color: colors.danger, fontSize: 13 },
