@@ -27,28 +27,31 @@ export function Screen({ children, title, subtitle, back, right, width = 'conten
   const showProfile = profile && !inTopNav;
   // Web pages keep a website frame at every width; only the side padding changes.
   const frame = web ? { width: '100%' as const, maxWidth: width === 'form' ? FORM_MAX : width === 'full' ? FULL_MAX : CONTENT_MAX, alignSelf: 'center' as const } : null;
+  const header = (title || back) ? (
+    <View style={[styles.header, frame, web && styles.headerWeb, wide && styles.headerWide]}>
+      {back && !web && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.iconBtn}>
+          <Ionicons name="chevron-back" size={24} color={colors.fg} />
+        </Pressable>
+      )}
+      <View style={{ flex: 1 }}>
+        {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+        {title && <Text style={[styles.title, back && { fontSize: 24 }]}>{title}</Text>}
+      </View>
+      <View style={styles.headerRight}>
+        {right}
+        {showProfile && <ProfileButton />}
+      </View>
+    </View>
+  ) : null;
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <Backdrop />
       {Platform.OS === 'web' && title && <Head><title>{`${title} · Personal AI Agent`}</title></Head>}
-      {(title || back) && (
-        <View style={[styles.header, frame, web && styles.headerWeb, wide && styles.headerWide]}>
-          {back && !web && (
-            <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={styles.iconBtn}>
-              <Ionicons name="chevron-back" size={24} color={colors.fg} />
-            </Pressable>
-          )}
-          <View style={{ flex: 1 }}>
-            {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
-            {title && <Text style={[styles.title, back && { fontSize: 24 }]}>{title}</Text>}
-          </View>
-          <View style={styles.headerRight}>
-            {right}
-            {showProfile && <ProfileButton />}
-          </View>
-        </View>
-      )}
+      {/* Phones keep the title pinned; on the website it scrolls away with the page. */}
+      {!web && header}
       <ScrollView contentContainerStyle={[styles.content, frame, web && styles.contentWeb, wide && styles.contentWide]}>
+        {web && header}
         {children}
         {web && <Footer />}
       </ScrollView>
@@ -216,18 +219,18 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 13, color: colors.muted, marginBottom: 2 },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glass, marginRight: 4 },
   content: { padding: 18, paddingTop: 6, gap: 16, paddingBottom: 40 },
-  headerWeb: { paddingHorizontal: 20, paddingTop: 20 },
-  headerWide: { paddingHorizontal: 32, paddingTop: 28 },
-  contentWeb: { paddingHorizontal: 20, gap: 18 },
-  contentWide: { paddingHorizontal: 32, gap: 20 },
+  headerWeb: { paddingHorizontal: 0, paddingTop: 8, paddingBottom: 0 },
+  headerWide: { paddingTop: 10 },
+  contentWeb: { paddingHorizontal: 20, gap: 14 },
+  contentWide: { paddingHorizontal: 32, gap: 16 },
   cardShadow: { borderRadius: radius.lg, backgroundColor: colors.surface, ...shadow.card },
   cardInner: { borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)' },
   panel: { backgroundColor: colors.glass, borderRadius: radius.xl, borderWidth: 1, borderColor: 'rgba(255,255,255,0.85)', ...shadow.panel, overflow: 'hidden' },
-  panelHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 22, paddingTop: 20, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.9)', backgroundColor: 'rgba(255,255,255,0.45)' },
-  panelTitle: { fontSize: 26, fontWeight: '500', color: colors.fg, letterSpacing: -0.6 },
+  panelHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.9)', backgroundColor: 'rgba(255,255,255,0.45)' },
+  panelTitle: { fontSize: 22, fontWeight: '500', color: colors.fg, letterSpacing: -0.6 },
   panelSubtitle: { fontSize: 14, color: colors.muted, marginTop: 2 },
   panelActions: { flexDirection: 'row', gap: 8 },
-  panelBody: { padding: 18, gap: 14 },
+  panelBody: { padding: 14, gap: 10 },
   iconButton: { alignItems: 'center', justifyContent: 'center' },
   iconButtonHover: { backgroundColor: colors.lineSoft, transform: [{ scale: 1.04 }] },
   chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.chip, flexDirection: 'row', alignItems: 'center', gap: 6 },

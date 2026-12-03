@@ -101,6 +101,8 @@ function byDay(stories: NewsStory[]) {
   return groups;
 }
 
+const PAGE = 20;
+
 const openStory = (url: string) => WebBrowser.openBrowserAsync(url);
 
 function StoryCard({ story, wide }: { story: NewsStory; wide: boolean }) {
@@ -112,17 +114,17 @@ function StoryCard({ story, wide }: { story: NewsStory; wide: boolean }) {
       style={wide ? styles.thumb : styles.cover} resizeMode="cover" />
   ) : null;
   return (
-    <Card>
+    <Card style={wide ? styles.storyCol : undefined}>
       <Pressable accessibilityRole="link" accessibilityLabel={`${story.title}. Read on ${main.name}`} onPress={() => openStory(main.url)}
         style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.story, wide && styles.storyWide, hovered && styles.storyHover]}>
         {!wide && image}
-        <View style={{ flex: 1, gap: 8, minWidth: 0 }}>
+        <View style={{ flex: 1, gap: wide ? 5 : 8, minWidth: 0 }}>
           <Text style={styles.meta}>
             <Text style={[styles.category, { color: BROWN }]}>{topicLabel}</Text>
             {'  ·  '}{timeLabel(story.published_at)}
           </Text>
-          <Text style={styles.title}>{story.title}</Text>
-          {!!story.summary && <Text style={styles.summary} numberOfLines={wide ? 4 : 5}>{story.summary}</Text>}
+          <Text style={[styles.title, wide && styles.titleWide]} numberOfLines={wide ? 3 : undefined}>{story.title}</Text>
+          {!!story.summary && <Text style={styles.summary} numberOfLines={wide ? 2 : 4}>{story.summary}</Text>}
           {story.reason && <View style={{ flexDirection: 'row' }}><Pill label={story.reason} color={colors.accentDark} bg={colors.accentSoft} /></View>}
           <View style={styles.readRow}>
             <Text style={styles.readText}>Read full story on {main.name}</Text>
@@ -132,7 +134,7 @@ function StoryCard({ story, wide }: { story: NewsStory; wide: boolean }) {
         {wide && image}
       </Pressable>
       {more.length > 0 && (
-        <View style={styles.sources}>
+        <View style={[styles.sources, wide && styles.sourcesWide]}>
           <Text style={text.muted}>Also reported by</Text>
           {more.map((s) => (
             <Pressable key={s.url} accessibilityRole="link" accessibilityLabel={`Read on ${s.name}`}
@@ -154,7 +156,10 @@ export default function News() {
   const prefs = useNewsPrefs();
   const feed = useNewsFeed(topic);
   const refresh = useRefreshNews();
-  const stories = feed.data ?? [];
+  const all = feed.data ?? [];
+  // Long feeds load 20 at a time, so the page doesn't run on forever.
+  const [shown, setShown] = useState(PAGE);
+  const stories = all.slice(0, shown);
 
   return (
     <Screen
@@ -179,13 +184,13 @@ export default function News() {
         {wide && (
           <View style={styles.topicRail}>
             <Text style={styles.railTitle}>Topics</Text>
-            <Pressable accessibilityRole="button" accessibilityState={{ selected: topic === null }} onPress={() => setTopic(null)}
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: topic === null }} onPress={() => { setTopic(null); setShown(PAGE); }}
               style={[styles.topicItem, topic === null && styles.topicActive]}>
               <Text style={[styles.topicText, topic === null && styles.topicTextActive]}>For you</Text>
-              {topic === null && <Text style={styles.topicCount}>{stories.length}</Text>}
+              {topic === null && <Text style={styles.topicCount}>{all.length}</Text>}
             </Pressable>
             {(topics.data ?? []).map((t) => (
-              <Pressable key={t.key} accessibilityRole="button" accessibilityState={{ selected: topic === t.key }} onPress={() => setTopic(t.key)}
+              <Pressable key={t.key} accessibilityRole="button" accessibilityState={{ selected: topic === t.key }} onPress={() => { setTopic(t.key); setShown(PAGE); }}
                 style={[styles.topicItem, topic === t.key && styles.topicActive]}>
                 <Text style={[styles.topicText, topic === t.key && styles.topicTextActive]}>{t.label}</Text>
               </Pressable>
@@ -196,8 +201,8 @@ export default function News() {
         <View style={[styles.feedContent, wide && styles.feedContentWide]}>
           {!wide && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              <Chip label="For you" active={topic === null} onPress={() => setTopic(null)} />
-              {(topics.data ?? []).map((t) => <Chip key={t.key} label={t.label} active={topic === t.key} onPress={() => setTopic(t.key)} />)}
+              <Chip label="For you" active={topic === null} onPress={() => { setTopic(null); setShown(PAGE); }} />
+              {(topics.data ?? []).map((t) => <Chip key={t.key} label={t.label} active={topic === t.key} onPress={() => { setTopic(t.key); setShown(PAGE); }} />)}
             </ScrollView>
           )}
 
@@ -205,7 +210,7 @@ export default function News() {
             <ActivityIndicator color={BROWN} />
           ) : feed.isError ? (
             <Text style={styles.error}>{errorMessage(feed.error)}</Text>
-          ) : !stories.length ? (
+          ) : !all.length ? (
             <Card style={{ padding: 16, gap: 8 }}>
               <Text style={text.strong}>No stories yet</Text>
               <Text style={text.body}>Personal AI Agent checks the news every 30 minutes. Tap refresh to check now.</Text>
@@ -213,14 +218,21 @@ export default function News() {
           ) : (
             <>
               <Text style={text.muted}>
-                Newest first · {stories.length} stories · updated {formatAgo(new Date(feed.dataUpdatedAt).toISOString())}
+                Newest first · {all.length} stories · updated {formatAgo(new Date(feed.dataUpdatedAt).toISOString())}
               </Text>
               {byDay(stories).map((g) => (
-                <View key={g.label} style={{ gap: 12 }}>
+                <View key={g.label} style={{ gap: 10 }}>
                   <SectionTitle>{g.label}</SectionTitle>
-                  {g.stories.map((s) => <StoryCard key={s.id} story={s} wide={wide} />)}
+                  <View style={wide ? styles.grid : styles.list}>
+                    {g.stories.map((s) => <StoryCard key={s.id} story={s} wide={wide} />)}
+                  </View>
                 </View>
               ))}
+              {all.length > shown && (
+                <Pressable accessibilityRole="button" onPress={() => setShown((n) => n + PAGE)} style={styles.more}>
+                  <Text style={styles.moreText}>Show {Math.min(PAGE, all.length - shown)} more</Text>
+                </Pressable>
+              )}
             </>
           )}
           <Text style={text.muted}>
@@ -238,17 +250,24 @@ const styles = StyleSheet.create({
   feedLayoutWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 22 },
   topicRail: { width: 210, gap: 4, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.56)' },
   railTitle: { fontSize: 12, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.7, paddingHorizontal: 10, paddingVertical: 8 },
-  topicItem: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, borderRadius: 10 },
+  topicItem: { minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, borderRadius: 10 },
   topicActive: { backgroundColor: colors.surface },
   topicText: { fontSize: 14, color: colors.body },
   topicTextActive: { color: colors.fg, fontWeight: '600' },
   topicCount: { fontSize: 12, color: colors.muted },
-  feedContent: { gap: 16 },
+  feedContent: { gap: 12 },
+  list: { gap: 10 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  storyCol: { flexBasis: 380, flexGrow: 1, maxWidth: '100%' },
+  titleWide: { fontSize: 15, lineHeight: 20 },
+  sourcesWide: { paddingHorizontal: 14, paddingBottom: 10, marginTop: -2 },
+  more: { alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 10, borderRadius: 99, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+  moreText: { fontSize: 14, fontWeight: '600', color: colors.fg },
   feedContentWide: { flex: 1, minWidth: 0 },
   story: { padding: 16, gap: 12, borderRadius: 18 },
-  storyWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 18, padding: 18 },
+  storyWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, flex: 1 },
   storyHover: { backgroundColor: '#fbfaf8' },
-  thumb: { width: 180, height: 120, borderRadius: 12, backgroundColor: colors.lineSoft },
+  thumb: { width: 96, height: 72, borderRadius: 12, backgroundColor: colors.lineSoft },
   cover: { width: '100%', height: 180, borderRadius: 12, backgroundColor: colors.lineSoft },
   meta: { fontSize: 12, color: colors.muted },
   title: { fontSize: 17, fontWeight: '700', color: colors.fg, lineHeight: 23 },

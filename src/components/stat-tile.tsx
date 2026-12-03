@@ -56,13 +56,13 @@ export function StatTile({ label, value, detail, icon, tone = 'default', onPress
 const styles = StyleSheet.create({
   tile: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 16, gap: 2, ...shadow.card },
   tilePhone: { flexGrow: 1, flexBasis: '46%' },
-  tileWide: { flexGrow: 1, flexBasis: 170, padding: 18 },
+  tileWide: { flexGrow: 1, flexBasis: 170, paddingVertical: 12, paddingHorizontal: 16 },
   navy: { backgroundColor: '#2a5a80' },
   hover: { transform: [{ translateY: -2 }] },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   label: { fontSize: 13, color: colors.muted, flexShrink: 1 },
   icon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   value: { fontSize: 26, fontWeight: '600', color: colors.fg, letterSpacing: -0.6, marginTop: 2 },
-  valueWide: { fontSize: 30 },
+  valueWide: { fontSize: 26 },
   detail: { fontSize: 12, fontWeight: '600' },
 });

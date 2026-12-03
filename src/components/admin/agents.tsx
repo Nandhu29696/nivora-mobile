@@ -107,6 +107,7 @@ function Metric({ label, value }: { label: string; value: string }) {
 function AgentCard({ a, labels }: { a: UsageAgent; labels: Record<string, string> }) {
   const l = look(a.key);
   const llmUsed = a.llm.calls > 0;
+  const outside = a.api.filter((s) => s.service !== 'llm');
   return (
     <View style={styles.agent}>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -129,26 +130,28 @@ function AgentCard({ a, labels }: { a: UsageAgent; labels: Record<string, string
 
       <View style={styles.metrics}>
         <Metric label="AI calls" value={String(a.llm.calls)} />
-        <Metric label="Tokens in / out" value={`${tokens(a.llm.prompt_tokens)} / ${tokens(a.llm.completion_tokens)}`} />
-        <Metric label="Est. cost" value={llmUsed ? money(a.llm.cost_usd) : '–'} />
-        <Metric label="Avg AI time" value={ms(a.llm.avg_latency_ms)} />
+        <Metric label="Tokens in/out" value={`${tokens(a.llm.prompt_tokens)} / ${tokens(a.llm.completion_tokens)}`} />
+        <Metric label="Cost" value={llmUsed ? money(a.llm.cost_usd) : '–'} />
+        <Metric label="Avg time" value={ms(a.llm.avg_latency_ms)} />
       </View>
       {a.llm.errors > 0 && <Text style={styles.warn}>{a.llm.errors} AI call{a.llm.errors === 1 ? '' : 's'} failed</Text>}
       {a.llm.unpriced_calls > 0 && <Text style={text.muted}>{calls(a.llm.unpriced_calls)} not costed: set the model’s price below.</Text>}
 
-      <View style={{ gap: 4 }}>
+      {outside.length > 0 ? (
+      <View style={{ gap: 2 }}>
         <Text style={styles.small}>Outside services</Text>
-        {a.api.filter((s) => s.service !== 'llm').length ? a.api.filter((s) => s.service !== 'llm').map((s) => (
+        {outside.map((s) => (
           <View key={s.service} style={styles.apiRow}>
             <Text style={[text.body, { flex: 1 }]}>{labels[s.service] ?? s.service}</Text>
             <Text style={text.muted}>{calls(s.calls)}{s.errors ? ` · ` : ''}</Text>
             {s.errors > 0 && <Text style={styles.warn}>{s.errors} failed</Text>}
             <Text style={[text.muted, { width: 64, textAlign: 'right' }]}>{ms(s.avg_latency_ms)}</Text>
           </View>
-        )) : <Text style={text.muted}>None in this period</Text>}
+        ))}
       </View>
+      ) : null}
       <Text style={text.muted}>
-        Did: {a.activity.tasks} tasks · {a.activity.approvals} approvals · {a.activity.alerts} alerts
+        {outside.length ? '' : 'No outside calls · '}Did: {a.activity.tasks} tasks · {a.activity.approvals} approvals · {a.activity.alerts} alerts
       </Text>
     </View>
   );
@@ -289,20 +292,20 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: colors.fg, borderColor: colors.fg },
   chipText: { fontSize: 13, fontWeight: '600', color: colors.fg },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  bars: { height: 150, flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
+  bars: { height: 96, flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
   barSlot: { flex: 1, justifyContent: 'flex-end' },
   axis: { flexDirection: 'row', gap: 4 },
   axisText: { flex: 1, fontSize: 10, color: colors.muted, textAlign: 'center' },
   agents: { gap: 12 },
   agentsWide: { flexDirection: 'row', flexWrap: 'wrap' },
-  agentTile: { flexGrow: 1, flexBasis: 340, maxWidth: '100%' },
-  agent: { gap: 10, padding: 14, borderRadius: radius.md, borderWidth: 1, borderColor: colors.lineSoft, backgroundColor: colors.bg, height: '100%' },
-  agentIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  agentTile: { flexGrow: 1, flexBasis: 270, maxWidth: '100%' },
+  agent: { gap: 8, padding: 12, borderRadius: radius.md, borderWidth: 1, borderColor: colors.lineSoft, backgroundColor: colors.bg, height: '100%' },
+  agentIcon: { width: 34, height: 34, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  metric: { flexGrow: 1, flexBasis: '40%', padding: 10, borderRadius: radius.sm, backgroundColor: colors.surface },
-  metricValue: { fontSize: 16, fontWeight: '700', color: colors.fg },
-  metricLabel: { fontSize: 12, color: colors.muted },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  metric: { flexGrow: 1, flexBasis: '40%', paddingVertical: 6, paddingHorizontal: 8, borderRadius: radius.sm, backgroundColor: colors.surface },
+  metricValue: { fontSize: 14, fontWeight: '700', color: colors.fg },
+  metricLabel: { fontSize: 11, color: colors.muted },
   small: { fontSize: 12, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.5 },
   apiRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   warn: { color: colors.warn, fontWeight: '600', fontSize: 13 },

@@ -131,7 +131,7 @@ export function Footer() {
 }
 
 const styles = StyleSheet.create({
-  bar: { paddingTop: 20, paddingBottom: 6, zIndex: 10 },
+  bar: { paddingTop: 12, paddingBottom: 4, zIndex: 10 },
   inner: { width: '100%', maxWidth: 1240, alignSelf: 'center', paddingHorizontal: 32 },
   innerSmall: { paddingHorizontal: 16 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 18, zIndex: 30, position: 'relative' },
@@ -144,10 +144,10 @@ const styles = StyleSheet.create({
   date: { fontSize: 18, color: colors.muted },
   time: { fontSize: 18, color: colors.fg, fontWeight: '500' },
   round: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', ...shadow.card },
-  tabs: { flexDirection: 'row', alignSelf: 'flex-start', gap: 4, padding: 5, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.5)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.8)', marginTop: 10 },
-  tab: { paddingHorizontal: 18, paddingVertical: 9, borderRadius: radius.pill, fontSize: 15, fontWeight: '500', color: colors.body },
+  tabs: { flexDirection: 'row', alignSelf: 'flex-start', gap: 4, padding: 5, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.5)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.8)', marginTop: 8 },
+  tab: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: radius.pill, fontSize: 15, fontWeight: '500', color: colors.body },
   tabSmall: { paddingHorizontal: 14, paddingVertical: 8, fontSize: 14 },
   tabActive: { backgroundColor: colors.surface, color: colors.fg, ...shadow.card },
-  footer: { marginTop: 32, paddingTop: 20, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 },
+  footer: { marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 },
   footerText: { fontSize: 13, color: colors.muted },
 });
