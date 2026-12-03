@@ -176,11 +176,11 @@ function ForYouPanel({ style }: { style?: StyleProp<ViewStyle> }) {
 
   const weatherCard = !places.data?.length ? (
     <ItemCard icon="partly-sunny-outline" iconColor={AGENTS.weather.color} iconBg={AGENTS.weather.soft}
-      title="Add a place for weather" meta="Forecasts and warnings for rain, wind, snow and ice" onOpen={go('/weather')} />
+      title="Add a place for weather" meta="Forecasts and warnings for rain, wind, snow, ice, heat and air" onOpen={go('/weather')} />
   ) : fc ? (
-    <ItemCard icon={weatherIcon(fc.current.weather_code)} iconColor={AGENTS.weather.color} iconBg={AGENTS.weather.soft}
+    <ItemCard icon={weatherIcon(fc.current.weather_code, fc.current.is_day === false)} iconColor={AGENTS.weather.color} iconBg={AGENTS.weather.soft}
       title={`${Math.round(fc.current.temperature)}° · ${fc.current.summary} in ${fc.place.label}`}
-      meta={fc.warnings[0]?.title ?? `Rain chance ${fc.current.rain_probability}% this hour`} onOpen={go('/weather')} />
+      meta={(fc.warnings[0] ?? fc.climate?.find((w) => w.kind !== 'uv'))?.title ?? `Rain chance ${fc.current.rain_probability}% this hour`} onOpen={go('/weather')} />
   ) : null;
 
   const emailCard = e?.status === 'active' ? (

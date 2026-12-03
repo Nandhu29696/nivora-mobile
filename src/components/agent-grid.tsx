@@ -59,7 +59,7 @@ export function useAgentStatus() {
   }
   if (places.data) {
     const fc = forecast.data;
-    const warning = fc?.warnings[0];
+    const warning = fc?.warnings[0] ?? fc?.climate?.find((w) => w.kind !== 'uv');
     status.weather = !places.data.length
       ? { line: 'Add a place to get forecasts and warnings', badge: 'Set up', tone: 'warn' }
       : fc

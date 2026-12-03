@@ -324,14 +324,34 @@ export type PlaceSearchResult = { name: string; latitude: number; longitude: num
 
 export type WeatherWarning = { kind: string; title: string; start: string; end: string; urgent: boolean };
 
+export type AirQuality = { us_aqi: number | null; pm2_5: number | null; peak_aqi: number | null; peak_time: string | null; label: string | null };
+
 export type Forecast = {
   place: { id: string; label: string; name: string };
   timezone: string;
-  current: { temperature: number; feels_like: number; wind_speed: number; precipitation: number; summary: string; weather_code: number; rain_probability: number };
+  utc_offset_seconds?: number;
+  current: {
+    temperature: number; feels_like: number; wind_speed: number; precipitation: number; summary: string; weather_code: number; rain_probability: number;
+    is_day?: boolean; local_time?: string; sunrise?: string | null; sunset?: string | null; uv_max?: number | null;
+  };
+  air?: AirQuality | null;
+  /** Heatwave, extreme heat, severe cold, very high UV and unhealthy air (dates, not hours). */
+  climate?: WeatherWarning[];
   hourly: { time: string; temperature: number; precipitation: number; precipitation_probability: number; weather_code: number; wind_gusts: number }[];
   daily: { date: string; temp_min: number; temp_max: number; precipitation_probability: number; weather_code: number; summary: string }[];
   warnings: WeatherWarning[];
 };
+
+export type ClimateWatch = { enabled: boolean; last_sent_on: string | null };
+export const useClimateWatch = () =>
+  useQuery({ queryKey: ['climate-watch'], queryFn: () => get<ClimateWatch>('/api/v1/weather/climate-watch') });
+export function useSetClimateWatch() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (enabled: boolean) => api.put<ClimateWatch>('/api/v1/weather/climate-watch', { enabled }).then((r) => r.data),
+    onSuccess: (data) => qc.setQueryData(['climate-watch'], data),
+  });
+}
 
 export const usePlaces = () => useQuery({ queryKey: ['places'], queryFn: () => get<Place[]>('/api/v1/weather/places') });
 

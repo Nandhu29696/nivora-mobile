@@ -8,16 +8,89 @@ import { useResponsive } from '@/core/responsive';
 import {
   searchPlaces,
   useAddPlace,
+  useClimateWatch,
   useDeletePlace,
   useForecast,
   usePlaces,
+  useSetClimateWatch,
   useUpdatePlace,
+  type Forecast,
   type PlaceSearchResult,
 } from '@/core/queries';
 import { AGENTS, colors } from '@/core/theme';
-import { weatherIcon } from '@/core/weather-icons';
+import { isNight, weatherIcon } from '@/core/weather-icons';
 
 const BLUE = AGENTS.weather.color;
+const CLIMATE_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
+  heatwave: 'thermometer-outline', extreme_heat: 'thermometer-outline', cold_wave: 'snow-outline',
+  uv: 'sunny-outline', air_quality: 'leaf-outline',
+};
+// US AQI bands: good, moderate, sensitive, unhealthy, very unhealthy, hazardous.
+const AQI_COLORS: [number, string][] = [[50, '#2e7d32'], [100, '#b58900'], [150, '#d9822b'], [200, '#c62828'], [300, '#7b1fa2'], [Infinity, '#6d1b2f']];
+const aqiColor = (v: number) => AQI_COLORS.find(([top]) => v <= top)![1];
+const hhmm = (iso?: string | null) => (iso ? iso.slice(11, 16) : '–');
+
+/** Air quality, UV and daylight at the place. */
+function AirAndSun({ fc }: { fc: Forecast }) {
+  const air = fc.air;
+  const uv = fc.current.uv_max;
+  const items = [
+    air?.us_aqi != null && (
+      <View key="aqi" style={styles.fact}>
+        <View style={[styles.dot, { backgroundColor: aqiColor(air.us_aqi) }]} />
+        <View style={{ flex: 1 }}>
+          <Text style={text.strong}>Air {air.us_aqi}</Text>
+          <Text style={text.muted}>{air.label}{air.peak_aqi != null && air.peak_aqi > air.us_aqi + 10 ? ` · up to ${air.peak_aqi} later` : ''}</Text>
+        </View>
+      </View>
+    ),
+    uv != null && (
+      <View key="uv" style={styles.fact}>
+        <Ionicons name="sunny-outline" size={18} color={uv >= 8 ? '#c62828' : uv >= 6 ? '#d9822b' : BLUE} />
+        <View style={{ flex: 1 }}>
+          <Text style={text.strong}>UV {Math.round(uv)}</Text>
+          <Text style={text.muted}>{uv >= 11 ? 'Extreme' : uv >= 8 ? 'Very high' : uv >= 6 ? 'High' : uv >= 3 ? 'Moderate' : 'Low'} today</Text>
+        </View>
+      </View>
+    ),
+    fc.current.sunrise && (
+      <View key="sun" style={styles.fact}>
+        <Ionicons name="partly-sunny-outline" size={18} color={BLUE} />
+        <View style={{ flex: 1 }}>
+          <Text style={text.strong}>{hhmm(fc.current.sunrise)} – {hhmm(fc.current.sunset)}</Text>
+          <Text style={text.muted}>Sunrise – sunset</Text>
+        </View>
+      </View>
+    ),
+  ].filter(Boolean);
+  if (!items.length) return null;
+  return <Card style={styles.facts}>{items}</Card>;
+}
+
+/** The daily climate-news heads-up switch (one setting for the account, not per place). */
+function ClimateWatchCard() {
+  const watch = useClimateWatch();
+  const set = useSetClimateWatch();
+  const on = set.isPending ? !!set.variables : (watch.data?.enabled ?? true);
+  return (
+    <>
+      <SectionTitle>Climate watch</SectionTitle>
+      <Card>
+        <Row last>
+          <Ionicons name="earth-outline" size={20} color={BLUE} />
+          <View style={{ flex: 1 }}>
+            <Text style={text.strong}>Climate news alerts</Text>
+            <Text style={text.muted}>
+              At most once a day: heatwaves, floods, wildfires, record heat and global-warming news. Stories that name your place come first.
+            </Text>
+          </View>
+          <Switch accessibilityLabel="Climate news alerts" value={on} disabled={watch.isLoading} trackColor={{ true: colors.accent }}
+            onValueChange={(v) => set.mutate(v)} />
+        </Row>
+      </Card>
+    </>
+  );
+}
 
 
 function AddPlace({ onDone }: { onDone: () => void }) {
@@ -116,7 +189,7 @@ export default function Weather() {
         !adding && (
           <Card style={{ padding: 16, gap: 10, alignItems: 'flex-start' }}>
             <Text style={text.strong}>No places yet</Text>
-            <Text style={text.body}>Add your home or work and Personal AI Agent warns you about heavy rain, strong wind, snow and ice there.</Text>
+            <Text style={text.body}>Add your home or work and Personal AI Agent warns you about heavy rain, strong wind, snow, ice, heatwaves and unhealthy air there. The page background follows its sky too.</Text>
             <View style={{ flexDirection: 'row', alignSelf: 'stretch' }}><Button label="Add a place" icon="add" onPress={() => setAdding(true)} /></View>
           </Card>
         )
@@ -149,7 +222,7 @@ export default function Weather() {
                         Feels like {Math.round(fc.data.current.feels_like)}° · wind {Math.round(fc.data.current.wind_speed)} km/h · rain {fc.data.current.rain_probability}%
                       </Text>
                     </View>
-                    <Ionicons name={weatherIcon(fc.data.current.weather_code)} size={84} color={BLUE} />
+                    <Ionicons name={weatherIcon(fc.data.current.weather_code, fc.data.current.is_day === false)} size={84} color={BLUE} />
                   </View>
 
                   {fc.data.warnings.map((w) => (
@@ -164,11 +237,25 @@ export default function Weather() {
                     </View>
                   ))}
 
+                  {(fc.data.climate ?? []).map((w) => (
+                    <View key={w.kind} style={[styles.warning, w.urgent && { backgroundColor: colors.dangerSoft }]}>
+                      <Ionicons name={CLIMATE_ICON[w.kind] ?? 'warning-outline'} size={20} color={w.urgent ? '#8a3220' : '#5c4400'} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[text.strong, { color: w.urgent ? '#8a3220' : '#5c4400' }]}>{w.title}</Text>
+                        <Text style={[text.muted, { color: w.urgent ? '#8a3220' : '#5c4400' }]}>
+                          {w.kind === 'uv' ? 'Shown here only, no alert.' : place?.alerts_enabled ? 'You get an alert for this.' : 'Alerts are off for this place.'}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+
+                  <AirAndSun fc={fc.data} />
+
                   <Card style={styles.hourly}>
                     {fc.data.hourly.slice(0, 6).map((h, i) => (
                       <View key={h.time} style={styles.hour}>
                         <Text style={text.muted}>{i === 0 ? 'Now' : h.time.slice(11, 16)}</Text>
-                        <Ionicons name={weatherIcon(h.weather_code)} size={20} color={BLUE} />
+                        <Ionicons name={weatherIcon(h.weather_code, isNight(h.time, fc.data.current.sunrise, fc.data.current.sunset))} size={20} color={BLUE} />
                         <Text style={text.strong}>{Math.round(h.temperature)}°</Text>
                         <Text style={[styles.rain, { color: BLUE }]}>{h.precipitation_probability}%</Text>
                       </View>
@@ -202,7 +289,7 @@ export default function Weather() {
                 <Row>
                   <View style={{ flex: 1 }}>
                     <Text style={text.strong}>Weather alerts</Text>
-                    <Text style={text.muted}>Heavy rain, strong wind, thunderstorms, snow and ice</Text>
+                    <Text style={text.muted}>Heavy rain, strong wind, storms, snow, ice, heatwaves, severe cold and unhealthy air</Text>
                   </View>
                   <Switch accessibilityLabel="Weather alerts" value={place.alerts_enabled} trackColor={{ true: colors.accent }}
                     onValueChange={(v) => update.mutate({ id: place.id, alerts_enabled: v })} />
@@ -218,6 +305,7 @@ export default function Weather() {
                   <Text style={[text.strong, { flex: 1, color: colors.danger }]}>Remove {place.label}</Text>
                 </Row>
               </Card>
+              <ClimateWatchCard />
             </>
           )}
         </>
@@ -255,4 +343,7 @@ const styles = StyleSheet.create({
   track: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.lineSoft },
   range: { position: 'absolute', top: 0, bottom: 0, borderRadius: 3, backgroundColor: BLUE },
   error: { color: colors.danger, fontSize: 13 },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, padding: 14 },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: 10, flexGrow: 1, flexBasis: 150 },
+  dot: { width: 14, height: 14, borderRadius: 7 },
 });
