@@ -131,7 +131,7 @@ const ROLE_META: Record<string, { icon: IconName; color: string; bg: string; can
   admin: { icon: 'shield-checkmark', color: colors.warn, bg: colors.warnSoft,
     can: ['Everything a member can do', 'See every user and their sign-in history', 'Make or remove admins, disable accounts', 'See activity, jobs and system health'] },
   user: { icon: 'person', color: colors.accentDark, bg: colors.accentSoft,
-    can: ['Use all six agents on their own data', 'Approve or reject what agents propose', 'Export or delete their own account'] },
+    can: ['Use all seven agents on their own data', 'Approve or reject what agents propose', 'Export or delete their own account'] },
 };
 
 function RolesSection({ openUsers }: { openUsers: (role: string) => void }) {

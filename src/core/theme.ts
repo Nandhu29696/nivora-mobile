@@ -40,7 +40,7 @@ export const fonts = {
   body: undefined,
 } as const;
 
-export type AgentKey = 'task' | 'notification' | 'weather' | 'email' | 'news' | 'travel';
+export type AgentKey = 'task' | 'notification' | 'weather' | 'email' | 'news' | 'travel' | 'health';
 
 export type AgentMeta = {
   title: string;
@@ -58,6 +58,7 @@ export const AGENTS: Record<AgentKey, AgentMeta> = {
   email: { title: 'Email Agent', short: 'Email', icon: 'mail-outline', color: '#5d4291', soft: '#ebe4f5', href: '/email' },
   news: { title: 'News Agent', short: 'News', icon: 'newspaper-outline', color: '#84402a', soft: '#f5e3dc', href: '/news' },
   travel: { title: 'Travel Agent', short: 'Travel', icon: 'airplane-outline', color: '#3f6a20', soft: '#e2eed8', href: '/travel' },
+  health: { title: 'Health Agent', short: 'Health', icon: 'heart-outline', color: '#a3324f', soft: '#f7e1e7', href: '/health' },
 };
 
-export const AGENT_ORDER: AgentKey[] = ['task', 'notification', 'weather', 'email', 'news', 'travel'];
+export const AGENT_ORDER: AgentKey[] = ['task', 'notification', 'weather', 'email', 'news', 'travel', 'health'];

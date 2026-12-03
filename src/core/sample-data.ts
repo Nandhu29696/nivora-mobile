@@ -5,5 +5,5 @@ type Status = { line: string; badge: string; tone: 'ok' | 'warn' | 'danger' };
 const loading: Status = { line: 'Loading…', badge: 'Active', tone: 'ok' };
 
 export const agentStatus: Record<AgentKey, Status> = {
-  task: loading, notification: loading, weather: loading, email: loading, news: loading, travel: loading,
+  task: loading, notification: loading, weather: loading, email: loading, news: loading, travel: loading, health: loading,
 };

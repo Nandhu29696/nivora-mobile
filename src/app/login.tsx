@@ -62,7 +62,7 @@ export default function Login() {
             </View>
           </View>
           <Text style={styles.h1}>{mode === 'signin' ? 'Welcome back' : 'Create your account'}</Text>
-          <Text style={styles.lede}>Six assistants for your tasks, alerts, weather, email, news and trips.</Text>
+          <Text style={styles.lede}>Seven assistants for your tasks, alerts, weather, email, news, trips and health.</Text>
 
           <View style={styles.tabs} accessibilityRole="tablist">
             {(['signin', 'register'] as Mode[]).map((m) => (

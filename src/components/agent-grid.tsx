@@ -6,6 +6,7 @@ import { AgentIcon, Pill } from '@/components/ui';
 import {
   tripWhen, useEmailOverview, useForecast, useNewsFeed, useNotifications, usePlaces, useTaskSummary, useTrips,
 } from '@/core/queries';
+import { litres, useHealthProfile, useHealthToday } from '@/core/health';
 import { agentStatus } from '@/core/sample-data';
 import { useResponsive } from '@/core/responsive';
 import { AGENT_ORDER, AGENTS, colors, radius, shadow, type AgentKey } from '@/core/theme';
@@ -25,10 +26,23 @@ export function useAgentStatus() {
   const email = useEmailOverview();
   const newsFeed = useNewsFeed(null);
   const trips = useTrips();
+  const healthProfile = useHealthProfile();
+  const healthToday = useHealthToday(!!healthProfile.data?.enabled);
   const todayKey = new Date().toDateString();
   const alertsToday = history.data?.filter((n) => new Date(n.created_at).toDateString() === todayKey).length;
 
   const status = { ...agentStatus };
+  if (healthProfile.data && !healthProfile.data.enabled) {
+    status.health = { line: 'Turn on to track water, sleep and medicines', badge: 'Set up', tone: 'warn' };
+  } else if (healthToday.data) {
+    const h = healthToday.data;
+    const due = h.doses.filter((d) => d.status === 'pending').length;
+    status.health = {
+      line: `Water ${litres(h.water_ml)} of ${litres(h.goals.water_goal_ml)}${h.doses.length ? ` · ${h.doses.length - due} of ${h.doses.length} doses taken` : ''}`,
+      badge: h.refills.length ? 'Refill' : 'Active',
+      tone: h.refills.length ? 'warn' : 'ok',
+    };
+  }
   if (trips.data) {
     const next = trips.data.find((t) => t.state !== 'past');
     const missing = next ? [!next.flights_booked && 'transport', next.nights > 0 && !next.stay_booked && 'stay'].filter(Boolean) : [];

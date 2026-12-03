@@ -6,11 +6,11 @@ import { Button } from '@/components/ui';
 
 export default function About() {
   return (
-    <PublicPage title="About" description="Six AI assistants for your tasks, alerts, weather, email, news and trips, that ask before acting.">
+    <PublicPage title="About" description="Seven AI assistants for your tasks, alerts, weather, email, news, trips and health, that ask before acting.">
       <H1>About Personal AI Agent</H1>
       <P>
-        Personal AI Agent brings six assistants together in one calm place: tasks and reminders, alerts, weather, email,
-        news and travel. A morning brief pulls them together, and standing rules keep an eye on what matters to you.
+        Personal AI Agent brings seven assistants together in one calm place: tasks and reminders, alerts, weather, email,
+        news, travel and health. A morning brief pulls them together, and standing rules keep an eye on what matters to you.
       </P>
 
       <H2>Built around your approval</H2>

@@ -14,6 +14,7 @@ const AGENT_COPY: Record<AgentKey, string> = {
   email: 'Sorts and summarises Gmail and drafts replies. It never sends.',
   news: 'Your topics from trusted sources, merged and summarised with links.',
   travel: 'Trip plans, budget estimates and packing lists. It never books or pays.',
+  health: 'Water, meals, sleep and exercise, plus medicine and appointment reminders. Not medical advice.',
 };
 
 const STEPS: { icon: IconName; title: string; body: string }[] = [
@@ -41,7 +42,7 @@ export function Landing() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ flexGrow: 1 }}>
       <Head>
-        <title>Personal AI Agent · six assistants that work for you</title>
+        <title>Personal AI Agent · seven assistants that work for you</title>
         <meta name="description" content="Tasks, alerts, weather, email, news and travel in one place. Nothing happens without your approval." />
       </Head>
       <PublicNav />
@@ -49,7 +50,7 @@ export function Landing() {
       <View style={styles.hero}>
         <View style={[styles.inner, styles.heroInner, wide && { paddingVertical: 96 }]}>
           <Text style={styles.kicker}>YOUR PERSONAL AI COMMAND CENTER</Text>
-          <Text style={[styles.h1, wide && { fontSize: 56, lineHeight: 62 }]}>Six assistants.{'\n'}One calm day.</Text>
+          <Text style={[styles.h1, wide && { fontSize: 56, lineHeight: 62 }]}>Seven assistants.{'\n'}One calm day.</Text>
           <Text style={[styles.lead, wide && { fontSize: 20, lineHeight: 30, maxWidth: 640 }]}>
             Personal AI Agent plans your tasks, watches the weather, sorts your email, picks your news and plans your trips —
             and asks before it does anything that matters.

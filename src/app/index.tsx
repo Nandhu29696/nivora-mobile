@@ -44,7 +44,7 @@ export default function Splash() {
           ))}
         </View>
         <ActivityIndicator color="#fff" />
-        <Text style={styles.loading}>Getting your six agents ready</Text>
+        <Text style={styles.loading}>Getting your seven agents ready</Text>
       </View>
     </View>
   );

@@ -11,7 +11,7 @@ import { colors, type AgentKey } from '@/core/theme';
 
 type AgentInfo = { name: AgentKey; title: string; phase: number; max_autonomy: string };
 
-/** All six agents and what each is doing right now. */
+/** All seven agents and what each is doing right now. */
 export default function Agents() {
   const { web } = useResponsive();
   // Live from the backend: which agents exist and which phase each ships in.

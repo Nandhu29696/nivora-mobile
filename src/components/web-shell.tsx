@@ -22,6 +22,7 @@ const LINKS: { label: string; href: Href; match: string }[] = [
   { label: 'News', href: '/news', match: '/news' },
   { label: 'Travel', href: '/travel', match: '/travel' },
   { label: 'Weather', href: '/weather', match: '/weather' },
+  { label: 'Health', href: '/health', match: '/health' },
   { label: 'Agents', href: '/agents', match: '/agents' },
 ];
 

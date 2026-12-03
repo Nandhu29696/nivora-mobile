@@ -29,7 +29,7 @@ const CHANNELS: { key: 'push_enabled' | 'email_enabled'; label: string; note: st
 
 // Same defaults as the server (app/notifications/policy.py).
 const DEFAULT_ROUTING: Record<string, string[]> = {
-  task: ['push', 'email'], weather: ['push'], email: ['push'], news: ['email'], brief: ['push', 'email'],
+  task: ['push', 'email'], weather: ['push'], email: ['push'], news: ['email'], brief: ['push', 'email'], health: ['push'],
 };
 const ROUTED: { agent: AgentKey | 'brief'; label: string }[] = [
   { agent: 'brief', label: 'Morning brief' },
@@ -37,6 +37,7 @@ const ROUTED: { agent: AgentKey | 'brief'; label: string }[] = [
   { agent: 'weather', label: 'Weather warnings' },
   { agent: 'email', label: 'Email that needs a reply' },
   { agent: 'news', label: 'News digest' },
+  { agent: 'health', label: 'Medicines and appointments' },
 ];
 const CHANNEL_NAMES: Record<string, string> = { push: 'Push', email: 'Email', whatsapp: 'WhatsApp' };
 
