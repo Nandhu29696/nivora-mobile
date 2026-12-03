@@ -20,6 +20,7 @@ const SUGGESTIONS = ['What’s due today?', 'Will it rain today?', 'Any email to
 export function AssistantBar({ compact }: { compact?: boolean }) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const ask = useMutation({
     mutationFn: (q: string) => api.post<AskResponse>('/api/v1/agents/ask', { text: q }).then((r) => r.data),
@@ -53,11 +54,11 @@ export function AssistantBar({ compact }: { compact?: boolean }) {
 
   return (
     <View style={[styles.wrap, compact && { width: '100%' }]}>
-      <View style={[styles.bar, compact && styles.barCompact]}>
+      <View style={[styles.bar, focused && styles.barFocused]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Ask" onPress={() => input.current?.focus()} style={styles.mic}>
-          <Ionicons name="sparkles-outline" size={18} color={colors.fg} />
+          <Ionicons name="sparkles-outline" size={18} color={colors.accentDark} />
         </Pressable>
-        <TextInput ref={input} value={text} onChangeText={setText} onFocus={() => setOpen(true)}
+        <TextInput ref={input} value={text} onChangeText={setText} onFocus={() => { setOpen(true); setFocused(true); }} onBlur={() => setFocused(false)}
           onSubmitEditing={() => submit()} returnKeyType="search" placeholder="How can I help?"
           placeholderTextColor={colors.body} style={styles.input} accessibilityLabel="Ask Personal AI Agent" />
         {web && !compact && !text && <View style={styles.kbd}><Text style={styles.kbdText}>{mac ? '⌘ K' : 'Ctrl K'}</Text></View>}
@@ -115,10 +116,14 @@ export function AssistantBar({ compact }: { compact?: boolean }) {
 
 const styles = StyleSheet.create({
   wrap: { position: 'relative', zIndex: 20, flex: 1, maxWidth: 520 },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 },
-  barCompact: { backgroundColor: colors.glass, borderRadius: radius.pill, paddingRight: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)' },
-  mic: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', ...shadow.card },
-  input: { flex: 1, fontSize: 18, color: colors.fg, paddingVertical: 10, minWidth: 120 },
+  // A clear pill-shaped field: white, with a visible border that turns the accent colour on focus.
+  bar: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingLeft: 5, paddingRight: 14,
+    borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.88)', borderWidth: 1, borderColor: '#d9deea', ...shadow.card,
+  },
+  barFocused: { borderColor: colors.accent, backgroundColor: colors.surface },
+  mic: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1, fontSize: 16, color: colors.fg, paddingVertical: 10, minWidth: 80, outlineStyle: 'none' } as object,
   kbd: { borderWidth: 1, borderColor: '#c9cfdc', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
   kbdText: { fontSize: 12, color: colors.muted, fontWeight: '500' },
   dropdown: {

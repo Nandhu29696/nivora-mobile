@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { StatTile } from '@/components/stat-tile';
 import { Button, Card, Chip, Pill, Screen, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import {
@@ -17,7 +18,7 @@ import {
   type Task,
   type TaskView,
 } from '@/core/queries';
-import { AGENTS, colors, radius, type AgentKey } from '@/core/theme';
+import { AGENTS, colors, radius, shadow, type AgentKey } from '@/core/theme';
 
 /** Desktop web layout for Tasks: views | table | detail. The phone layout is in app/(app)/(tabs)/tasks.tsx. */
 
@@ -68,6 +69,7 @@ function QuickAdd({ inputRef }: { inputRef: React.RefObject<ComponentRef<typeof 
   const [title, setTitle] = useState('');
   const [due, setDue] = useState(0);
   const [priority, setPriority] = useState<Task['priority']>('normal');
+  const [focused, setFocused] = useState(false);
   const add = () => {
     if (!title.trim()) return;
     create.mutate({ title: title.trim(), due_at: DUE_CHOICES[due].value(), priority }, { onSuccess: () => setTitle('') });
@@ -75,16 +77,24 @@ function QuickAdd({ inputRef }: { inputRef: React.RefObject<ComponentRef<typeof 
   return (
     <Card style={styles.quick}>
       <View style={styles.quickRow}>
-        <Ionicons name="add-circle-outline" size={22} color={colors.muted} />
-        <TextInput ref={inputRef} value={title} onChangeText={setTitle} onSubmitEditing={add} placeholder="Add a task  (press N)"
-          placeholderTextColor={colors.muted} style={styles.quickInput} accessibilityLabel="New task title" />
-        <Button label={create.isPending ? 'Adding…' : 'Add task'} disabled={!title.trim() || create.isPending} onPress={add} />
+        <View style={[styles.quickField, focused && styles.quickFieldFocused]}>
+          <Ionicons name="add" size={20} color={focused ? colors.accent : colors.muted} />
+          <TextInput ref={inputRef} value={title} onChangeText={setTitle} onSubmitEditing={add} placeholder="Add a task…"
+            placeholderTextColor={colors.muted} style={styles.quickInput} accessibilityLabel="New task title"
+            onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} />
+          {!title && <View style={styles.kbd}><Text style={styles.kbdText}>N</Text></View>}
+        </View>
+        <View style={styles.addBtn}>
+          <Button label={create.isPending ? 'Adding…' : 'Add task'} icon="add" disabled={!title.trim() || create.isPending} onPress={add} />
+        </View>
       </View>
       <View style={styles.quickOptions}>
+        <Text style={styles.optLabel}>Due</Text>
         {DUE_CHOICES.map((d, i) => (
           <Chip key={d.label} label={d.label} icon={due === i ? 'checkmark' : undefined} tone={due === i ? 'accent' : 'default'} onPress={() => setDue(i)} />
         ))}
         <View style={styles.sep} />
+        <Text style={styles.optLabel}>Priority</Text>
         {PRIORITIES.map((p) => (
           <Chip key={p} label={PRIORITY_TONE[p].label} icon={priority === p ? 'checkmark' : undefined} tone={priority === p ? 'accent' : 'default'} onPress={() => setPriority(p)} />
         ))}
@@ -191,6 +201,15 @@ export function TasksDesktop() {
 
   return (
     <Screen width="full" title="Tasks" subtitle={s ? `${s.today_open} due today · ${s.overdue} overdue · ${s.upcoming} upcoming` : undefined}>
+      <View style={styles.tiles}>
+        <StatTile label="Due today" icon="sunny-outline" value={s?.today_open} detail={s ? `${s.today_done} done today` : undefined}
+          tone={view === 'today' ? 'accent' : 'default'} onPress={() => setView('today')} />
+        <StatTile label="Overdue" icon="alert-circle-outline" value={s?.overdue} detail={s?.overdue ? 'Needs attention' : 'All caught up'}
+          tone={s?.overdue ? 'danger' : 'default'} onPress={() => setView('overdue')} />
+        <StatTile label="Upcoming" icon="calendar-outline" value={s?.upcoming} detail="Next 7 days and later" onPress={() => setView('upcoming')} />
+        <StatTile label="Someday" icon="albums-outline" value={s?.someday} detail="No date yet" onPress={() => setView('someday')} />
+      </View>
+
       <View style={styles.layout}>
         <View style={styles.side} accessibilityRole="tablist">
           {VIEWS.map((v) => {
@@ -200,7 +219,11 @@ export function TasksDesktop() {
                 style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.sideItem, active && styles.sideActive, hovered && !active && styles.sideHover]}>
                 <Ionicons name={v.icon} size={18} color={v.key === 'overdue' && counts.overdue ? colors.danger : active ? colors.fg : colors.body} />
                 <Text style={[styles.sideText, active && { color: colors.fg, fontWeight: '600' }]}>{v.label}</Text>
-                {counts[v.key] !== undefined && <Text style={styles.sideCount}>{counts[v.key]}</Text>}
+                {counts[v.key] !== undefined && (
+                  <View style={[styles.sideCount, v.key === 'overdue' && !!counts.overdue && styles.sideCountDanger, active && styles.sideCountActive]}>
+                    <Text style={[styles.sideCountText, v.key === 'overdue' && !!counts.overdue && { color: colors.danger }]}>{counts[v.key]}</Text>
+                  </View>
+                )}
               </Pressable>
             );
           })}
@@ -226,6 +249,10 @@ export function TasksDesktop() {
           )}
 
           <Card>
+            <View style={styles.tableHead}>
+              <Text style={styles.tableTitle}>{VIEWS.find((v) => v.key === view)?.label}</Text>
+              <Text style={text.muted}>{tasks.data ? `${rows.length} ${rows.length === 1 ? 'task' : 'tasks'}` : ''}</Text>
+            </View>
             <View style={[styles.tr, styles.th]}>
               <Check on={allOn} label="Select all" onPress={() => setSelected(allOn ? new Set() : new Set(rows.map((t) => t.id)))} />
               <Text style={[styles.thText, { flex: 1 }]}>Task</Text>
@@ -250,7 +277,9 @@ export function TasksDesktop() {
               const isOpen = open?.id === t.id;
               return (
                 <Pressable key={t.id} onPress={() => openTask(isOpen ? undefined : t.id)}
-                  style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.tr, styles.row, (hovered || isOpen) && styles.rowHover, isOpen && styles.rowOpen]}>
+                  style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.tr, styles.row,
+                    { borderLeftColor: t.priority === 'high' && t.status === 'open' ? colors.danger : 'transparent' },
+                    (hovered || isOpen) && styles.rowHover, isOpen && styles.rowOpen]}>
                   <Check on={selected.has(t.id)} label={`Select ${t.title}`} onPress={() => toggle(t.id)} />
                   <View style={{ flex: 1, gap: 2, minWidth: 140 }}>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Open ${t.title}`} onPress={() => openTask(isOpen ? undefined : t.id)}>
@@ -258,15 +287,22 @@ export function TasksDesktop() {
                     </Pressable>
                     {!!t.notes && <Text style={text.muted} numberOfLines={1}>{t.notes}</Text>}
                   </View>
-                  <Text style={[styles.cell, styles.colDue, overdue && { color: colors.danger, fontWeight: '600' }]} numberOfLines={1}>
-                    {t.due_at ? formatDue(t.due_at) : '—'}
-                  </Text>
+                  <View style={styles.colDue}>
+                    {overdue ? (
+                      <View style={styles.overdue}>
+                        <Ionicons name="alert-circle" size={13} color={colors.danger} />
+                        <Text style={styles.overdueText} numberOfLines={1}>{formatDue(t.due_at as string)}</Text>
+                      </View>
+                    ) : <Text style={styles.cell} numberOfLines={1}>{t.due_at ? formatDue(t.due_at) : '—'}</Text>}
+                  </View>
                   <View style={styles.colPri}>
                     <Pill label={PRIORITY_TONE[t.priority].label} color={PRIORITY_TONE[t.priority].color} bg={PRIORITY_TONE[t.priority].bg} />
                   </View>
                   {!open && (
-                    <View style={[styles.colFrom, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
-                      <Ionicons name={AGENTS[agent].icon} size={15} color={AGENTS[agent].color} />
+                    <View style={[styles.colFrom, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+                      <View style={[styles.fromIcon, { backgroundColor: AGENTS[agent].soft }]}>
+                        <Ionicons name={AGENTS[agent].icon} size={13} color={AGENTS[agent].color} />
+                      </View>
                       <Text style={styles.cell} numberOfLines={1}>{t.source_agent === 'user' ? 'You' : AGENTS[agent].short}</Text>
                     </View>
                   )}
@@ -290,31 +326,46 @@ export function TasksDesktop() {
 }
 
 const styles = StyleSheet.create({
-  layout: { flexDirection: 'row', gap: 20, alignItems: 'flex-start' },
-  side: { width: 200, gap: 4 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  layout: { flexDirection: 'row', gap: 24, alignItems: 'flex-start' },
+  side: { width: 210, gap: 4 },
   sideItem: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 11, borderRadius: radius.md },
-  sideActive: { backgroundColor: colors.surface },
+  sideActive: { backgroundColor: colors.surface, ...shadow.card },
   sideHover: { backgroundColor: 'rgba(255,255,255,0.55)' },
   sideText: { flex: 1, fontSize: 15, color: colors.body },
-  sideCount: { fontSize: 13, color: colors.muted, fontVariant: ['tabular-nums'] },
+  sideCount: { minWidth: 26, paddingHorizontal: 7, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.7)', alignItems: 'center' },
+  sideCountActive: { backgroundColor: colors.chip },
+  sideCountDanger: { backgroundColor: colors.dangerSoft },
+  sideCountText: { fontSize: 12, fontWeight: '600', color: colors.body, fontVariant: ['tabular-nums'] },
   main: { flex: 1, gap: 14, minWidth: 0 },
-  quick: { padding: 14, gap: 12 },
-  quickRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  quickInput: { flex: 1, fontSize: 16, color: colors.fg, paddingVertical: 10 },
+  quick: { padding: 16, gap: 14 },
+  quickRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  quickField: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
+  quickFieldFocused: { borderColor: colors.accent, backgroundColor: colors.surface },
+  quickInput: { flex: 1, fontSize: 16, color: colors.fg, paddingVertical: 10, outlineStyle: 'none' } as object,
+  kbd: { borderWidth: 1, borderColor: '#c9cfdc', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 1 },
+  kbdText: { fontSize: 12, color: colors.muted, fontWeight: '600' },
+  addBtn: { width: 150, flexDirection: 'row' },
   quickOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  optLabel: { fontSize: 12, fontWeight: '600', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6, marginRight: 2 },
   sep: { width: 1, height: 24, backgroundColor: colors.line, marginHorizontal: 4 },
   bulk: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, paddingLeft: 16, borderRadius: radius.pill, backgroundColor: colors.surface },
   bulkText: { fontSize: 14, fontWeight: '600', color: colors.fg, marginRight: 6 },
-  tr: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16 },
+  tableHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12 },
+  tableTitle: { fontSize: 20, fontWeight: '600', color: colors.fg, letterSpacing: -0.3 },
+  tr: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, borderLeftWidth: 3, borderLeftColor: 'transparent' },
   th: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.lineSoft, backgroundColor: 'rgba(242,244,249,0.6)' },
   thText: { fontSize: 12, fontWeight: '600', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
-  row: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
+  row: { paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
+  overdue: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: colors.dangerSoft },
+  overdueText: { fontSize: 13, fontWeight: '600', color: colors.danger },
+  fromIcon: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   rowHover: { backgroundColor: colors.bg },
   rowOpen: { backgroundColor: colors.accentSoft },
   title: { fontSize: 15, fontWeight: '500', color: colors.fg },
   doneText: { color: colors.muted, textDecorationLine: 'line-through' },
   cell: { fontSize: 14, color: colors.body },
-  colDue: { width: 136 },
+  colDue: { width: 150 },
   colPri: { width: 84 },
   colFrom: { width: 96 },
   colAct: { width: 36, alignItems: 'flex-end' },
