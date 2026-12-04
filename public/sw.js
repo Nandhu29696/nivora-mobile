@@ -27,6 +27,11 @@ self.addEventListener('notificationclick', (event) => {
   const url = new URL(event.notification.data?.url || '/alerts', self.location.origin).href;
   event.waitUntil(
     (async () => {
+      // An article on another site opens in its own tab; the app stays where it is.
+      if (new URL(url).origin !== self.location.origin) {
+        await self.clients.openWindow(url);
+        return;
+      }
       const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const client of open) {
         if (new URL(client.url).origin === self.location.origin) {

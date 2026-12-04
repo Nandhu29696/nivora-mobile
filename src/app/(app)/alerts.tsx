@@ -5,6 +5,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, TextI
 import { PageTop, Pager, usePaged } from '@/components/pager';
 import { AgentIcon, Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
+import { openLink } from '@/core/links';
 import { usePushStatus } from '@/core/push';
 import { useResponsive } from '@/core/responsive';
 import { toast } from '@/core/toast';
@@ -191,16 +192,22 @@ export default function Alerts() {
           ) : history.data?.length ? (
             <Card>
               <PageTop paged={paged} />
-              {paged.shown.map((n, i, list) => (
-                <Row key={n.id} last={i === list.length - 1 && paged.pages === 1}>
-                  <AgentIcon agent={(n.source_agent in AGENTS ? n.source_agent : 'notification') as AgentKey} size={32} />
+              {paged.shown.map((n, i, list) => {
+                const agent = (n.source_agent in AGENTS ? n.source_agent : 'notification') as AgentKey;
+                const external = !!n.link?.startsWith('https://');
+                return (
+                <Row key={n.id} last={i === list.length - 1 && paged.pages === 1}
+                  onPress={() => (n.link ? openLink(n.link) : openLink(String(AGENTS[agent].href)))}>
+                  <AgentIcon agent={agent} size={32} />
                   <View style={{ flex: 1 }}>
                     <Text style={text.strong}>{n.title}</Text>
                     <Text style={[text.muted, n.status === 'failed' && { color: colors.danger }]}>{statusLine(n)}</Text>
                   </View>
                   <Text style={styles.time}>{formatTime(n.created_at)}</Text>
+                  {external && <Ionicons name="open-outline" size={15} color={colors.muted} accessibilityLabel="Opens the article" />}
                 </Row>
-              ))}
+                );
+              })}
               <Pager paged={paged} noun="alerts" />
             </Card>
           ) : (

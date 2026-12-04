@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { WEB_BACKGROUND } from '@/components/backdrop';
+import { NotificationTaps } from '@/components/notification-taps';
 import { Toaster } from '@/components/toaster';
 import { WebTooltips } from '@/components/web-tooltips';
 import { errorMessage } from '@/core/api';
@@ -49,6 +50,7 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.pageBase } }} />
         </ThemeProvider>
         <Toaster />
+        <NotificationTaps />
         <WebTooltips />
       </SafeAreaProvider>
     </QueryClientProvider>

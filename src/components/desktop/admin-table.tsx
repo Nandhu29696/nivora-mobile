@@ -47,8 +47,8 @@ function UserRow({ u, me }: { u: AdminUser; me: string | undefined }) {
             : <Pill label="Disabled" color={colors.danger} bg={colors.dangerSoft} />}
         </View>
         <Text style={[styles.cell, styles.colMethod]} numberOfLines={1}>{u.sign_in_methods.map((m) => METHOD[m] ?? m).join(', ') || '—'}</Text>
-        <Text style={[styles.cell, styles.colDate]}>{when(u.created_at)}</Text>
-        <Text style={[styles.cell, styles.colDate]}>{when(u.last_login_at)}</Text>
+        <Text style={[styles.cell, styles.colDate]} numberOfLines={1}>{when(u.created_at)}</Text>
+        <Text style={[styles.cell, styles.colDate]} numberOfLines={1}>{when(u.last_login_at)}</Text>
         <View style={[styles.colActions, { flexDirection: 'row', gap: 6, justifyContent: 'flex-end' }]}>
           {!self && (
             <>
@@ -111,11 +111,12 @@ const styles = StyleSheet.create({
   thead: { backgroundColor: 'rgba(242,244,249,0.6)', borderBottomWidth: 1, borderBottomColor: colors.lineSoft, paddingVertical: 10 },
   th: { fontSize: 11, fontWeight: '600', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
   cell: { fontSize: 13, color: colors.body },
-  colUser: { flex: 1, minWidth: 200 },
-  colRoles: { width: 150 },
-  colStatus: { width: 90 },
-  colMethod: { width: 90 },
-  colDate: { width: 110 },
-  colActions: { width: 230 },
+  // Fixed columns don't shrink, so dates stay on one line; the user column takes what's left.
+  colUser: { flex: 1, minWidth: 170 },
+  colRoles: { width: 130, flexShrink: 0 },
+  colStatus: { width: 74, flexShrink: 0 },
+  colMethod: { width: 70, flexShrink: 0 },
+  colDate: { width: 96, flexShrink: 0 },
+  colActions: { width: 196, flexShrink: 0 },
   error: { color: colors.danger, fontSize: 12, paddingHorizontal: 16, paddingBottom: 10 },
 });

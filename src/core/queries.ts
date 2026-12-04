@@ -79,6 +79,8 @@ export type NotificationItem = {
   source_agent: string;
   title: string;
   body: string;
+  /** Where tapping it goes: an app path or an https article. Null: its agent's page. */
+  link?: string | null;
   channels: string[];
   status: 'pending' | 'sent' | 'partial' | 'failed' | 'skipped';
   held_for_quiet_hours: boolean;
