@@ -96,13 +96,13 @@ export default function HealthReportScreen() {
 
 const styles = StyleSheet.create({
   weekBar: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16, padding: 6, borderRadius: radius.lg, backgroundColor: colors.surface },
-  range: { fontSize: 16, fontWeight: '700', color: colors.fg, textAlign: 'center' },
+  range: { fontSize: 15, fontWeight: '700', color: colors.fg, textAlign: 'center' },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   stat: { flexGrow: 1, flexBasis: 150, padding: 16, gap: 4 },
-  statValue: { fontSize: 22, fontWeight: '700', color: colors.fg, letterSpacing: -0.4 },
-  statSub: { fontSize: 13, color: colors.body },
-  cell: { flex: 1, fontSize: 14, color: colors.body },
+  statValue: { fontSize: 20, fontWeight: '700', color: colors.fg, letterSpacing: -0.4 },
+  statSub: { fontSize: 12, color: colors.body },
+  cell: { flex: 1, fontSize: 13, color: colors.body },
   dayCell: { flex: 1.2 },
-  head: { fontSize: 12, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.5 },
+  head: { fontSize: 11, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.5 },
   hit: { color: colors.accentDark, fontWeight: '700' },
 });

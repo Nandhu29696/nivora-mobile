@@ -94,8 +94,8 @@ export default function Profile() {
 
 const styles = StyleSheet.create({
   hero: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 18 },
-  name: { fontSize: 22, fontWeight: '700', color: colors.fg },
-  label: { fontSize: 13, fontWeight: '600', color: colors.body },
-  error: { color: colors.danger, fontSize: 13 },
-  saved: { color: colors.accentDark, fontSize: 13, fontWeight: '600' },
+  name: { fontSize: 20, fontWeight: '700', color: colors.fg },
+  label: { fontSize: 12, fontWeight: '600', color: colors.body },
+  error: { color: colors.danger, fontSize: 12 },
+  saved: { color: colors.accentDark, fontSize: 12, fontWeight: '600' },
 });

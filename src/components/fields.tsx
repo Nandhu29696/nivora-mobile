@@ -32,6 +32,6 @@ export function PasswordField({ label, value, onChangeText, isNew, onSubmitEditi
 }
 
 const styles = StyleSheet.create({
-  input: { minHeight: 50, borderRadius: 12, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14, fontSize: 16, color: colors.fg, backgroundColor: colors.surface },
+  input: { minHeight: 50, borderRadius: 12, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14, fontSize: 15, color: colors.fg, backgroundColor: colors.surface },
   eye: { position: 'absolute', right: 4, top: 3, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

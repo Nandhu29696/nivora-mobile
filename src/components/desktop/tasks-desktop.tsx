@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { PageTop, Pager, usePaged } from '@/components/pager';
 import { StatTile } from '@/components/stat-tile';
 import { Button, Card, Chip, Pill, Screen, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
@@ -209,7 +210,10 @@ export function TasksDesktop() {
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
   });
-  const allOn = rows.length > 0 && rows.every((t) => selected.has(t.id));
+  const paged = usePaged(rows, 25, view);
+  const pageRows = paged.shown;
+  // "Select all" picks the rows on this page.
+  const allOn = pageRows.length > 0 && pageRows.every((t) => selected.has(t.id));
 
   useEffect(() => {
     const doc = (globalThis as { document?: Document }).document;
@@ -277,12 +281,13 @@ export function TasksDesktop() {
           )}
 
           <Card>
+            <PageTop paged={paged} />
             <View style={styles.tableHead}>
               <Text style={styles.tableTitle}>{VIEWS.find((v) => v.key === view)?.label}</Text>
               <Text style={text.muted}>{tasks.data ? `${rows.length} ${rows.length === 1 ? 'task' : 'tasks'}` : ''}</Text>
             </View>
             <View style={[styles.tr, styles.th]}>
-              <Check on={allOn} label="Select all" onPress={() => setSelected(allOn ? new Set() : new Set(rows.map((t) => t.id)))} />
+              <Check on={allOn} label="Select all" onPress={() => setSelected(allOn ? new Set() : new Set(pageRows.map((t) => t.id)))} />
               <Text style={[styles.thText, { flex: 1 }]}>Task</Text>
               <Text style={[styles.thText, styles.colDue]}>Due</Text>
               <Text style={[styles.thText, styles.colPri]}>Priority</Text>
@@ -299,7 +304,7 @@ export function TasksDesktop() {
                 <Text style={text.strong}>{view === 'done' ? 'Nothing completed yet' : 'Nothing here'}</Text>
                 <Text style={text.muted}>{view === 'done' ? 'Completed tasks show up here.' : 'Add a task above, or press N.'}</Text>
               </View>
-            ) : rows.map((t) => {
+            ) : pageRows.map((t) => {
               const overdue = t.status === 'open' && !!t.due_at && new Date(t.due_at) < new Date();
               const agent = (t.source_agent in AGENTS ? t.source_agent : 'task') as AgentKey;
               const isOpen = open?.id === t.id;
@@ -349,6 +354,7 @@ export function TasksDesktop() {
                 </Pressable>
               );
             })}
+            <Pager paged={paged} noun="tasks" />
           </Card>
         </View>
 
@@ -367,39 +373,39 @@ const styles = StyleSheet.create({
   sideHover: { backgroundColor: 'rgba(255,255,255,0.55)' },
   sideLink: { marginTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.8)', borderRadius: 0, paddingTop: 14 },
   calNote: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', padding: 10, borderRadius: radius.sm, backgroundColor: CAL.soft },
-  sideText: { flex: 1, fontSize: 15, color: colors.body },
+  sideText: { flex: 1, fontSize: 14, color: colors.body },
   sideCount: { minWidth: 26, paddingHorizontal: 7, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.7)', alignItems: 'center' },
   sideCountActive: { backgroundColor: colors.chip },
   sideCountDanger: { backgroundColor: colors.dangerSoft },
-  sideCountText: { fontSize: 12, fontWeight: '600', color: colors.body, fontVariant: ['tabular-nums'] },
+  sideCountText: { fontSize: 11, fontWeight: '600', color: colors.body, fontVariant: ['tabular-nums'] },
   main: { flex: 1, gap: 14, minWidth: 0 },
   quick: { padding: 16, gap: 14 },
   quickRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   quickField: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
   quickFieldFocused: { borderColor: colors.accent, backgroundColor: colors.surface },
-  quickInput: { flex: 1, fontSize: 16, color: colors.fg, paddingVertical: 10, outlineStyle: 'none' } as object,
+  quickInput: { flex: 1, fontSize: 15, color: colors.fg, paddingVertical: 10, outlineStyle: 'none' } as object,
   kbd: { borderWidth: 1, borderColor: '#c9cfdc', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 1 },
-  kbdText: { fontSize: 12, color: colors.muted, fontWeight: '600' },
+  kbdText: { fontSize: 11, color: colors.muted, fontWeight: '600' },
   addBtn: { width: 150, flexDirection: 'row' },
   quickOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
-  optLabel: { fontSize: 12, fontWeight: '600', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6, marginRight: 2 },
+  optLabel: { fontSize: 11, fontWeight: '600', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6, marginRight: 2 },
   sep: { width: 1, height: 24, backgroundColor: colors.line, marginHorizontal: 4 },
   bulk: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, paddingLeft: 16, borderRadius: radius.pill, backgroundColor: colors.surface },
-  bulkText: { fontSize: 14, fontWeight: '600', color: colors.fg, marginRight: 6 },
+  bulkText: { fontSize: 13, fontWeight: '600', color: colors.fg, marginRight: 6 },
   tableHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12 },
-  tableTitle: { fontSize: 20, fontWeight: '600', color: colors.fg, letterSpacing: -0.3 },
+  tableTitle: { fontSize: 19, fontWeight: '600', color: colors.fg, letterSpacing: -0.3 },
   tr: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, borderLeftWidth: 3, borderLeftColor: 'transparent' },
   th: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.lineSoft, backgroundColor: 'rgba(242,244,249,0.6)' },
-  thText: { fontSize: 12, fontWeight: '600', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
+  thText: { fontSize: 11, fontWeight: '600', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
   row: { paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
   overdue: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: colors.dangerSoft },
-  overdueText: { fontSize: 13, fontWeight: '600', color: colors.danger },
+  overdueText: { fontSize: 12, fontWeight: '600', color: colors.danger },
   fromIcon: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   rowHover: { backgroundColor: colors.bg },
   rowOpen: { backgroundColor: colors.accentSoft },
-  title: { fontSize: 15, fontWeight: '500', color: colors.fg },
+  title: { fontSize: 14, fontWeight: '500', color: colors.fg },
   doneText: { color: colors.muted, textDecorationLine: 'line-through' },
-  cell: { fontSize: 14, color: colors.body },
+  cell: { fontSize: 13, color: colors.body },
   colDue: { width: 225 },
   colPri: { width: 84 },
   colFrom: { width: 96 },
@@ -411,10 +417,10 @@ const styles = StyleSheet.create({
   detailCol: { width: 340 },
   detail: { padding: 18, gap: 12 },
   detailHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  detailLabel: { fontSize: 12, fontWeight: '600', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
-  detailTitle: { fontSize: 20, fontWeight: '600', color: colors.fg, padding: 0 },
-  notes: { minHeight: 90, fontSize: 15, lineHeight: 22, color: colors.body, backgroundColor: colors.bg, borderRadius: radius.sm, padding: 12, textAlignVertical: 'top' },
+  detailLabel: { fontSize: 11, fontWeight: '600', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
+  detailTitle: { fontSize: 19, fontWeight: '600', color: colors.fg, padding: 0 },
+  notes: { minHeight: 90, fontSize: 14, lineHeight: 21, color: colors.body, backgroundColor: colors.bg, borderRadius: radius.sm, padding: 12, textAlignVertical: 'top' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   detailActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
-  error: { color: colors.danger, fontSize: 13 },
+  error: { color: colors.danger, fontSize: 12 },
 });

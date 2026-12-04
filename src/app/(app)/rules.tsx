@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { PagedList } from '@/components/pager';
 import { TextField } from '@/components/fields';
 import { Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
@@ -102,7 +103,7 @@ export default function Rules() {
       {rules.isLoading ? (
         <ActivityIndicator color={colors.accent} />
       ) : rules.data?.length ? (
-        <Card>{rules.data.map((r, i) => <RuleRow key={r.id} rule={r} last={i === rules.data.length - 1} />)}</Card>
+        <PagedList items={rules.data} noun="rules" render={(r, last) => <RuleRow key={r.id} rule={r} last={last} />} />
       ) : (
         <Text style={text.muted}>No rules yet.</Text>
       )}
@@ -121,7 +122,7 @@ const styles = StyleSheet.create({
   stack: { gap: 16 },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
   example: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
-  exampleText: { color: colors.accentDark, fontSize: 13, flex: 1 },
+  exampleText: { color: colors.accentDark, fontSize: 12, flex: 1 },
   draft: { gap: 8, padding: 12, borderRadius: 12, backgroundColor: colors.accentSoft },
-  error: { color: colors.danger, fontSize: 13 },
+  error: { color: colors.danger, fontSize: 12 },
 });

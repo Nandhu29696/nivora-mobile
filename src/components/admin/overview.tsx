@@ -65,7 +65,7 @@ function AgentUsage({ data }: { data: AdminOverview['agent_usage'] }) {
 
 function NewUsers({ onOpen }: { onOpen: () => void }) {
   const { wide } = useResponsive();
-  const users = useAdminUsers('', null);
+  const users = useAdminUsers('', null, { limit: 5, offset: 0 });
   const list = users.data?.users.slice(0, 5) ?? [];
   return (
     <Box title="Newest people" right={<Link label="All users" onPress={onOpen} />} style={wide ? styles.flex2 : undefined}>
@@ -164,6 +164,6 @@ const styles = StyleSheet.create({
   person: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   pills: { flexDirection: 'row', gap: 6 },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
-  link: { fontSize: 14, fontWeight: '600', color: colors.accentDark },
-  error: { color: colors.danger, fontSize: 14 },
+  link: { fontSize: 13, fontWeight: '600', color: colors.accentDark },
+  error: { color: colors.danger, fontSize: 13 },
 });

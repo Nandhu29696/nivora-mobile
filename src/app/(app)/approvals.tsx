@@ -1,5 +1,6 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
+import { PageTop, Pager, usePaged } from '@/components/pager';
 import { Button, Card, Pill, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { useResponsive } from '@/core/responsive';
@@ -61,6 +62,8 @@ export default function Approvals() {
   const approvals = useApprovals();
   const reminders = useReminders();
   const cancel = useCancelReminder();
+  const waiting = usePaged(approvals.data, 10);
+  const scheduled = usePaged(reminders.data, 10);
 
   return (
     <Screen width={wide ? 'full' : 'form'} back title="Approvals" subtitle="Nothing runs until you say so">
@@ -72,7 +75,11 @@ export default function Approvals() {
           ) : approvals.isError ? (
             <Text style={styles.error}>{errorMessage(approvals.error)}</Text>
           ) : approvals.data?.length ? (
-            approvals.data.map((a) => <ApprovalCard key={a.id} approval={a} />)
+            <>
+              <PageTop paged={waiting} />
+              {waiting.shown.map((a) => <ApprovalCard key={a.id} approval={a} />)}
+              <Pager paged={waiting} noun="approvals" style={{ paddingHorizontal: 0 }} />
+            </>
           ) : (
             <Text style={text.muted}>Nothing is waiting for your approval.</Text>
           )}
@@ -82,8 +89,9 @@ export default function Approvals() {
           <SectionTitle>Scheduled reminders</SectionTitle>
           {reminders.data?.length ? (
             <Card>
-              {reminders.data.map((r, i) => (
-                <Row key={r.id} last={i === reminders.data.length - 1}>
+              <PageTop paged={scheduled} />
+              {scheduled.shown.map((r, i) => (
+                <Row key={r.id} last={i === scheduled.shown.length - 1 && scheduled.pages === 1}>
                   <View style={{ flex: 1 }}>
                     <Text style={text.strong}>{r.title}</Text>
                     <Text style={text.muted}>{formatDue(r.remind_at)}</Text>
@@ -93,6 +101,7 @@ export default function Approvals() {
                   </View>
                 </Row>
               ))}
+              <Pager paged={scheduled} noun="reminders" />
             </Card>
           ) : (
             <Text style={text.muted}>No reminders scheduled.</Text>
@@ -109,7 +118,7 @@ const styles = StyleSheet.create({
   column: { flex: 1, minWidth: 0, gap: 12 },
   card: { padding: 14, gap: 8 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { fontSize: 17, fontWeight: '600', color: colors.fg },
+  title: { fontSize: 16, fontWeight: '600', color: colors.fg },
   actions: { flexDirection: 'row', gap: 8, marginTop: 4 },
-  error: { color: colors.danger, fontSize: 13 },
+  error: { color: colors.danger, fontSize: 12 },
 });

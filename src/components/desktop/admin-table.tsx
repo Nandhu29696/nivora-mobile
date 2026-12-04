@@ -1,21 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { PageTop, Pager, type PageInfo } from '@/components/pager';
 import { Avatar } from '@/components/profile-menu';
 import { Card, Chip, Pill, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
-import { useChangeRole, useChangeStatus, type AdminUser } from '@/core/queries';
+import { useChangeRole, useChangeStatus, type AdminUser, type UserSort } from '@/core/queries';
 import { colors } from '@/core/theme';
 
 /** Desktop web: users as a sortable, paged table. Phones use the cards in app/(app)/admin.tsx. */
+export const firstSort = (k: SortKey, cur: Sort): Sort => ({ key: k, asc: cur.key === k ? !cur.asc : k === 'name' });
 
-type SortKey = 'name' | 'created_at' | 'last_login_at';
-const PAGE = 20;
+type SortKey = UserSort['key'];
 const METHOD: Record<string, string> = { password: 'Password', google: 'Google', dev: 'Dev' };
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Never';
-const name = (u: AdminUser) => (u.display_name ?? u.email.split('@')[0]).toLowerCase();
 
 function confirmWeb(message: string) {
   return !!globalThis.confirm?.(message);
@@ -70,7 +69,7 @@ function UserRow({ u, me }: { u: AdminUser; me: string | undefined }) {
   );
 }
 
-type Sort = { key: SortKey; asc: boolean };
+export type Sort = UserSort;
 
 function Head({ label, k, style, sort, onSort }: { label: string; k?: SortKey; style: object; sort: Sort; onSort: (k: SortKey) => void }) {
   return (
@@ -82,22 +81,13 @@ function Head({ label, k, style, sort, onSort }: { label: string; k?: SortKey; s
   );
 }
 
-export function AdminTable({ users, me }: { users: AdminUser[]; me: string | undefined }) {
-  const [sort, setSort] = useState<Sort>({ key: 'created_at', asc: false });
-  const [page, setPage] = useState(0);
-  const sorted = useMemo(() => [...users].sort((a, b) => {
-    const av = sort.key === 'name' ? name(a) : a[sort.key] ?? '';
-    const bv = sort.key === 'name' ? name(b) : b[sort.key] ?? '';
-    return (av < bv ? -1 : av > bv ? 1 : 0) * (sort.asc ? 1 : -1);
-  }), [users, sort]);
-  const pages = Math.max(1, Math.ceil(sorted.length / PAGE));
-  const current = Math.min(page, pages - 1);
-  const shown = sorted.slice(current * PAGE, current * PAGE + PAGE);
-
-  const onSort = (k: SortKey) => setSort((cur) => ({ key: k, asc: cur.key === k ? !cur.asc : k === 'name' }));
-
+/** The users table. Sorting and paging happen on the server, so they cover every user. */
+export function AdminTable({ users, me, sort, onSort, paged }: {
+  users: AdminUser[]; me: string | undefined; sort: Sort; onSort: (k: SortKey) => void; paged: PageInfo;
+}) {
   return (
     <Card>
+      <PageTop paged={paged} />
       <View style={[styles.tr, styles.thead]}>
         <Head sort={sort} onSort={onSort} label="User" k="name" style={styles.colUser} />
         <Head sort={sort} onSort={onSort} label="Roles" style={styles.colRoles} />
@@ -107,16 +97,10 @@ export function AdminTable({ users, me }: { users: AdminUser[]; me: string | und
         <Head sort={sort} onSort={onSort} label="Last sign-in" k="last_login_at" style={styles.colDate} />
         <View style={styles.colActions} />
       </View>
-      {shown.length ? shown.map((u) => <UserRow key={u.id} u={u} me={me} />) : (
+      {users.length ? users.map((u) => <UserRow key={u.id} u={u} me={me} />) : (
         <View style={{ padding: 28, alignItems: 'center' }}><Text style={text.muted}>No users match.</Text></View>
       )}
-      {pages > 1 && (
-        <View style={styles.pager}>
-          <Text style={text.muted}>Page {current + 1} of {pages}</Text>
-          <Chip label="Previous" icon="chevron-back" disabled={current === 0} onPress={() => setPage(current - 1)} />
-          <Chip label="Next" icon="chevron-forward" disabled={current >= pages - 1} onPress={() => setPage(current + 1)} />
-        </View>
-      )}
+      <Pager paged={paged} noun="users" />
     </Card>
   );
 }
@@ -125,14 +109,13 @@ const styles = StyleSheet.create({
   rowWrap: { borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
   tr: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   thead: { backgroundColor: 'rgba(242,244,249,0.6)', borderBottomWidth: 1, borderBottomColor: colors.lineSoft, paddingVertical: 10 },
-  th: { fontSize: 12, fontWeight: '600', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
-  cell: { fontSize: 14, color: colors.body },
+  th: { fontSize: 11, fontWeight: '600', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
+  cell: { fontSize: 13, color: colors.body },
   colUser: { flex: 1, minWidth: 200 },
   colRoles: { width: 150 },
   colStatus: { width: 90 },
   colMethod: { width: 90 },
   colDate: { width: 110 },
   colActions: { width: 230 },
-  pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10, padding: 12 },
-  error: { color: colors.danger, fontSize: 13, paddingHorizontal: 16, paddingBottom: 10 },
+  error: { color: colors.danger, fontSize: 12, paddingHorizontal: 16, paddingBottom: 10 },
 });

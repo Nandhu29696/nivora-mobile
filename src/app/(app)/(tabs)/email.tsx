@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 
 import { router, useLocalSearchParams } from 'expo-router';
 
+import { PageTop, Pager, usePaged } from '@/components/pager';
 import { Button, Card, Chip, Pill, Screen, go, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { connectGoogle } from '@/core/connect';
@@ -152,6 +153,7 @@ function EmailDesktop() {
   const o = overview.data;
   const list = messages.data ?? [];
   const open = list.find((m) => m.gmail_id === params.m) ?? null;
+  const paged = usePaged(list, 20, nav);
 
   if (overview.isLoading || !connected) {
     return (
@@ -185,6 +187,7 @@ function EmailDesktop() {
         </View>
 
         <Card style={desk.list}>
+          <PageTop paged={paged} />
           {messages.isLoading ? (
             <View style={desk.empty}><ActivityIndicator color={PURPLE} /></View>
           ) : !list.length ? (
@@ -193,7 +196,7 @@ function EmailDesktop() {
               <Text style={text.strong}>Nothing here</Text>
               <Text style={text.muted}>{nav === 'all' ? 'No email from the last 14 days yet.' : 'Nothing in this group from the last week.'}</Text>
             </View>
-          ) : list.map((m) => {
+          ) : paged.shown.map((m) => {
             const active = open?.gmail_id === m.gmail_id;
             return (
               <Pressable key={m.gmail_id} accessibilityRole="button" accessibilityState={{ selected: active }}
@@ -209,6 +212,7 @@ function EmailDesktop() {
               </Pressable>
             );
           })}
+          <Pager paged={paged} noun="emails" />
         </Card>
 
         <Card style={desk.reader}>
@@ -245,6 +249,7 @@ function EmailMobile() {
   const messages = useEmailMessages(category, connected);
   const sync = useSyncEmail();
   const o = overview.data;
+  const paged = usePaged(messages.data, 15, category);
 
   return (
     <Screen
@@ -285,10 +290,11 @@ function EmailMobile() {
             <Text style={text.muted}>{category ? 'Nothing in this group from the last week.' : 'No email from the last 14 days yet.'}</Text>
           ) : (
             <Card>
-              {messages.data.map((m, i) => {
+              <PageTop paged={paged} />
+              {paged.shown.map((m, i) => {
                 const expanded = open === m.gmail_id;
                 return (
-                  <View key={m.gmail_id} style={i < messages.data.length - 1 && styles.divider}>
+                  <View key={m.gmail_id} style={(i < paged.shown.length - 1 || paged.pages > 1) && styles.divider}>
                     <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
                       onPress={() => setOpen(expanded ? null : m.gmail_id)} style={styles.message}>
                       <View style={{ flex: 1, gap: 2 }}>
@@ -305,6 +311,7 @@ function EmailMobile() {
                   </View>
                 );
               })}
+              <Pager paged={paged} noun="emails" />
             </Card>
           )}
           <Text style={[text.muted, { textAlign: 'center' }]}>Personal AI Agent reads and drafts. It never sends email.</Text>
@@ -318,16 +325,16 @@ const styles = StyleSheet.create({
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   counts: { flexDirection: 'row', gap: 6 },
   count: { flex: 1, padding: 8, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
-  countLabel: { fontSize: 12, color: colors.muted },
+  countLabel: { fontSize: 11, color: colors.muted },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
   message: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
   between: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   panel: { paddingHorizontal: 14, paddingBottom: 14, gap: 6 },
-  label: { fontSize: 12, fontWeight: '700' },
+  label: { fontSize: 11, fontWeight: '700' },
   actions: { flexDirection: 'row', gap: 8, marginTop: 6 },
-  draft: { minHeight: 120, borderRadius: 12, borderWidth: 1, borderColor: '#cbbde3', padding: 12, fontSize: 14, lineHeight: 20, color: colors.fg, backgroundColor: colors.bg },
-  ok: { color: colors.accentDark, fontWeight: '600', fontSize: 14, marginTop: 4 },
-  error: { color: colors.danger, fontSize: 13 },
+  draft: { minHeight: 120, borderRadius: 12, borderWidth: 1, borderColor: '#cbbde3', padding: 12, fontSize: 13, lineHeight: 19, color: colors.fg, backgroundColor: colors.bg },
+  ok: { color: colors.accentDark, fontWeight: '600', fontSize: 13, marginTop: 4 },
+  error: { color: colors.danger, fontSize: 12 },
 });
 
 const desk = StyleSheet.create({
@@ -336,17 +343,17 @@ const desk = StyleSheet.create({
   sideItem: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 11, borderRadius: radius.md },
   sideActive: { backgroundColor: colors.surface },
   sideHover: { backgroundColor: 'rgba(255,255,255,0.55)' },
-  sideText: { flex: 1, fontSize: 15, color: colors.body },
-  sideCount: { fontSize: 13, color: colors.muted, fontVariant: ['tabular-nums'] },
+  sideText: { flex: 1, fontSize: 14, color: colors.body },
+  sideCount: { fontSize: 12, color: colors.muted, fontVariant: ['tabular-nums'] },
   list: { width: 360 },
   item: { paddingHorizontal: 16, paddingVertical: 13, gap: 3, borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
   itemHover: { backgroundColor: colors.bg },
   itemActive: { backgroundColor: AGENTS.email.soft },
   itemTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: PURPLE },
-  from: { flex: 1, fontSize: 15, fontWeight: '500', color: colors.fg },
-  subject: { fontSize: 14, color: colors.fg },
+  from: { flex: 1, fontSize: 14, fontWeight: '500', color: colors.fg },
+  subject: { fontSize: 13, color: colors.fg },
   reader: { flex: 1, minHeight: 420 },
-  readerSubject: { fontSize: 22, fontWeight: '600', color: colors.fg, letterSpacing: -0.3 },
+  readerSubject: { fontSize: 20, fontWeight: '600', color: colors.fg, letterSpacing: -0.3 },
   empty: { alignItems: 'center', gap: 6, paddingVertical: 48, paddingHorizontal: 20 },
 });

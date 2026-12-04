@@ -50,8 +50,8 @@ export function Landing() {
       <View style={styles.hero}>
         <View style={[styles.inner, styles.heroInner, wide && { paddingVertical: 96 }]}>
           <Text style={styles.kicker}>YOUR PERSONAL AI COMMAND CENTER</Text>
-          <Text style={[styles.h1, wide && { fontSize: 56, lineHeight: 62 }]}>Seven assistants.{'\n'}One calm day.</Text>
-          <Text style={[styles.lead, wide && { fontSize: 20, lineHeight: 30, maxWidth: 640 }]}>
+          <Text style={[styles.h1, wide && { fontSize: 52, lineHeight: 58 }]}>Seven assistants.{'\n'}One calm day.</Text>
+          <Text style={[styles.lead, wide && { fontSize: 19, lineHeight: 28, maxWidth: 640 }]}>
             Personal AI Agent plans your tasks, watches the weather, sorts your email, picks your news and plans your trips —
             and asks before it does anything that matters.
           </Text>
@@ -95,7 +95,7 @@ export function Landing() {
         <View style={[styles.banner, wide && { flexDirection: 'row', alignItems: 'center' }]}>
           <View style={{ flex: 1, gap: 6 }}>
             <Text style={[styles.h2, { color: '#fff', marginBottom: 0 }]}>Ready for a calmer morning?</Text>
-            <Text style={{ color: '#d6efea', fontSize: 16 }}>Your first brief arrives tomorrow at 07:00.</Text>
+            <Text style={{ color: '#d6efea', fontSize: 15 }}>Your first brief arrives tomorrow at 07:00.</Text>
           </View>
           <Pressable accessibilityRole="button" onPress={signUp} style={styles.bannerBtn}>
             <Text style={styles.bannerBtnText}>Get started</Text>
@@ -115,27 +115,27 @@ const styles = StyleSheet.create({
   navRow: { height: 68, flexDirection: 'row', alignItems: 'center', gap: 10 },
   hero: { backgroundColor: colors.surface },
   heroInner: { paddingVertical: 56, gap: 18 },
-  kicker: { fontSize: 13, fontWeight: '700', letterSpacing: 1.2, color: colors.accent },
-  h1: { fontSize: 40, lineHeight: 46, fontWeight: '800', color: colors.fg, letterSpacing: -1 },
-  lead: { fontSize: 17, lineHeight: 26, color: colors.body },
+  kicker: { fontSize: 12, fontWeight: '700', letterSpacing: 1.2, color: colors.accent },
+  h1: { fontSize: 37, lineHeight: 43, fontWeight: '800', color: colors.fg, letterSpacing: -1 },
+  lead: { fontSize: 16, lineHeight: 24, color: colors.body },
   heroButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 },
   cta: { minHeight: 44, paddingHorizontal: 18, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
   ctaPrimary: { backgroundColor: colors.accent },
   ctaSecondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
-  ctaText: { fontSize: 15, fontWeight: '700', color: colors.fg },
+  ctaText: { fontSize: 14, fontWeight: '700', color: colors.fg },
   section: { paddingVertical: 40, gap: 20 },
-  h2: { fontSize: 28, fontWeight: '800', color: colors.fg, letterSpacing: -0.5 },
+  h2: { fontSize: 26, fontWeight: '800', color: colors.fg, letterSpacing: -0.5 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
   card: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 20, gap: 10 },
   cardIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  cardTitle: { fontSize: 17, fontWeight: '700', color: colors.fg },
-  cardBody: { fontSize: 15, lineHeight: 22, color: colors.body },
+  cardTitle: { fontSize: 16, fontWeight: '700', color: colors.fg },
+  cardBody: { fontSize: 14, lineHeight: 21, color: colors.body },
   step: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 20, gap: 10 },
-  stepNo: { fontSize: 13, fontWeight: '800', color: colors.muted },
+  stepNo: { fontSize: 12, fontWeight: '800', color: colors.muted },
   banner: { backgroundColor: colors.accent, borderRadius: 20, padding: 28, gap: 16 },
   bannerBtn: { backgroundColor: '#fff', minHeight: 48, paddingHorizontal: 22, borderRadius: 12, justifyContent: 'center', alignSelf: 'flex-start' },
-  bannerBtnText: { color: colors.accentDark, fontWeight: '800', fontSize: 16 },
+  bannerBtnText: { color: colors.accentDark, fontWeight: '800', fontSize: 15 },
   footer: { borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.surface },
   footerInner: { paddingVertical: 20, flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-  footerText: { fontSize: 13, color: colors.muted },
+  footerText: { fontSize: 12, color: colors.muted },
 });

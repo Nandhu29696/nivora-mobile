@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: radius.lg, backgroundColor: colors.surface, ...shadow.card },
   cardHover: { transform: [{ translateY: -2 }] },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, justifyContent: 'space-between' },
-  title: { fontSize: 15, fontWeight: '600', color: colors.fg, flexShrink: 1 },
-  line: { fontSize: 13, lineHeight: 18, color: colors.body },
-  phase: { fontSize: 12, color: colors.muted },
+  title: { fontSize: 14, fontWeight: '600', color: colors.fg, flexShrink: 1 },
+  line: { fontSize: 12, lineHeight: 17, color: colors.body },
+  phase: { fontSize: 11, color: colors.muted },
 });

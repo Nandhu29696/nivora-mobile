@@ -62,5 +62,5 @@ export default function DeleteAccount() {
 }
 
 const styles = StyleSheet.create({
-  error: { color: colors.danger, fontSize: 13 },
+  error: { color: colors.danger, fontSize: 12 },
 });

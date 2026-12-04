@@ -60,9 +60,9 @@ const styles = StyleSheet.create({
   navy: { backgroundColor: '#2a5a80' },
   hover: { transform: [{ translateY: -2 }] },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  label: { fontSize: 13, color: colors.muted, flexShrink: 1 },
+  label: { fontSize: 12, color: colors.muted, flexShrink: 1 },
   icon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  value: { fontSize: 26, fontWeight: '600', color: colors.fg, letterSpacing: -0.6, marginTop: 2 },
-  valueWide: { fontSize: 26 },
-  detail: { fontSize: 12, fontWeight: '600' },
+  value: { fontSize: 24, fontWeight: '600', color: colors.fg, letterSpacing: -0.6, marginTop: 2 },
+  valueWide: { fontSize: 24 },
+  detail: { fontSize: 11, fontWeight: '600' },
 });

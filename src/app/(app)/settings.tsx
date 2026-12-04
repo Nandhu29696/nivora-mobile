@@ -314,7 +314,7 @@ function SettingsDesktop() {
     body = (
       <Card style={{ padding: 20, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <View style={[styles.avatar, { width: 64, height: 64, borderRadius: 32 }]}>
-          <Text style={[styles.avatarText, { fontSize: 26 }]}>{(user?.display_name ?? user?.email ?? '?').charAt(0).toUpperCase()}</Text>
+          <Text style={[styles.avatarText, { fontSize: 24 }]}>{(user?.display_name ?? user?.email ?? '?').charAt(0).toUpperCase()}</Text>
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={text.big}>{user?.display_name ?? 'You'}</Text>
@@ -437,7 +437,7 @@ function SettingsMobile() {
 const styles = StyleSheet.create({
   connectionsIntro: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 2 },
   connectionsIntroIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
-  connectionsIntroTitle: { fontSize: 14, fontWeight: '600', color: colors.fg },
+  connectionsIntroTitle: { fontSize: 13, fontWeight: '600', color: colors.fg },
   connectionsGrid: { gap: 14 },
   connectionsGridWide: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch' },
   connectionCard: { padding: 18, gap: 14, borderColor: colors.line },
@@ -445,32 +445,32 @@ const styles = StyleSheet.create({
   connectionTop: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   serviceIcon: { width: 46, height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   connectionTitle: { flex: 1, gap: 3 },
-  connectionName: { fontSize: 16, fontWeight: '700', color: colors.fg },
-  connectionProvider: { fontSize: 12, color: colors.muted },
+  connectionName: { fontSize: 15, fontWeight: '700', color: colors.fg },
+  connectionProvider: { fontSize: 11, color: colors.muted },
   statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 99 },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
-  statusText: { fontSize: 12, fontWeight: '600' },
-  connectionDescription: { fontSize: 14, lineHeight: 21, color: colors.body, minHeight: 42 },
+  statusText: { fontSize: 11, fontWeight: '600' },
+  connectionDescription: { fontSize: 13, lineHeight: 20, color: colors.body, minHeight: 42 },
   accountIdentity: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 10, borderRadius: 12 },
   accountMismatch: { backgroundColor: colors.warnSoft },
-  accountLabel: { fontSize: 12, fontWeight: '600', flexShrink: 1 },
-  accountDetail: { fontSize: 12, lineHeight: 17, color: colors.muted },
+  accountLabel: { fontSize: 11, fontWeight: '600', flexShrink: 1 },
+  accountDetail: { fontSize: 11, lineHeight: 16, color: colors.muted },
   accessNote: { flexDirection: 'row', alignItems: 'center', gap: 7, padding: 10, borderRadius: 12, backgroundColor: colors.bg },
-  accessText: { fontSize: 12, fontWeight: '600', flexShrink: 1 },
+  accessText: { fontSize: 11, fontWeight: '600', flexShrink: 1 },
   connectionMessage: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 10, borderRadius: 12 },
   connectionSuccess: { backgroundColor: colors.accentSoft },
   connectionError: { backgroundColor: colors.dangerSoft },
-  connectionMessageText: { flex: 1, fontSize: 13, lineHeight: 18 },
+  connectionMessageText: { flex: 1, fontSize: 12, lineHeight: 17 },
   connectionActions: { flexDirection: 'row', gap: 8 },
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#fff', fontWeight: '700', fontSize: 18 },
-  error: { color: colors.danger, fontSize: 13 },
+  avatarText: { color: '#fff', fontWeight: '700', fontSize: 17 },
+  error: { color: colors.danger, fontSize: 12 },
   deskLayout: { flexDirection: 'row', gap: 28, alignItems: 'flex-start' },
   deskSide: { width: 230, gap: 4 },
   deskItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.md },
   deskActive: { backgroundColor: colors.surface },
   deskHover: { backgroundColor: 'rgba(255,255,255,0.55)' },
-  deskText: { fontSize: 15, color: colors.body },
+  deskText: { fontSize: 14, color: colors.body },
   deskMain: { flex: 1, maxWidth: 720, gap: 14 },
-  deskTitle: { fontSize: 22, fontWeight: '600', color: colors.fg, letterSpacing: -0.3 },
+  deskTitle: { fontSize: 20, fontWeight: '600', color: colors.fg, letterSpacing: -0.3 },
 });

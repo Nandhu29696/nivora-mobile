@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { PageTop, Pager, usePaged } from '@/components/pager';
 import { AgentIcon, Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { usePushStatus } from '@/core/push';
@@ -172,6 +173,7 @@ function BrowserPush() {
 export default function Alerts() {
   const { wide } = useResponsive();
   const history = useNotifications();
+  const paged = usePaged(history.data, 10);
   const prefs = usePreferences();
   const update = useUpdatePreferences();
   const test = useSendTestAlert();
@@ -188,8 +190,9 @@ export default function Alerts() {
             <ActivityIndicator color={colors.accent} />
           ) : history.data?.length ? (
             <Card>
-              {history.data.slice(0, 8).map((n, i, list) => (
-                <Row key={n.id} last={i === list.length - 1}>
+              <PageTop paged={paged} />
+              {paged.shown.map((n, i, list) => (
+                <Row key={n.id} last={i === list.length - 1 && paged.pages === 1}>
                   <AgentIcon agent={(n.source_agent in AGENTS ? n.source_agent : 'notification') as AgentKey} size={32} />
                   <View style={{ flex: 1 }}>
                     <Text style={text.strong}>{n.title}</Text>
@@ -198,6 +201,7 @@ export default function Alerts() {
                   <Text style={styles.time}>{formatTime(n.created_at)}</Text>
                 </Row>
               ))}
+              <Pager paged={paged} noun="alerts" />
             </Card>
           ) : (
             <Text style={text.muted}>No alerts yet. Approved reminders show up here when they fire.</Text>
@@ -310,15 +314,15 @@ const styles = StyleSheet.create({
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 20 },
   columnsCompact: { flexDirection: 'column', alignItems: 'stretch' },
   column: { flex: 1, minWidth: 0, gap: 16 },
-  time: { fontSize: 12, color: colors.muted, fontVariant: ['tabular-nums'] },
+  time: { fontSize: 11, color: colors.muted, fontVariant: ['tabular-nums'] },
   note: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   preset: { minHeight: 36, paddingHorizontal: 12, borderRadius: 99, justifyContent: 'center', borderWidth: 1, borderColor: colors.line },
   presetActive: { backgroundColor: colors.fg, borderColor: colors.fg },
-  presetText: { fontSize: 13, fontWeight: '600', color: colors.fg },
-  error: { color: colors.danger, fontSize: 13 },
-  input: { flex: 1, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12, fontSize: 15, color: colors.fg, backgroundColor: colors.bg },
-  link: { color: colors.accentDark, fontWeight: '600', fontSize: 13 },
+  presetText: { fontSize: 12, fontWeight: '600', color: colors.fg },
+  error: { color: colors.danger, fontSize: 12 },
+  input: { flex: 1, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12, fontSize: 14, color: colors.fg, backgroundColor: colors.bg },
+  link: { color: colors.accentDark, fontWeight: '600', fontSize: 12 },
   route: { padding: 14, gap: 8 },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
 });

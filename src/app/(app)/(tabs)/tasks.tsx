@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { PageTop, Pager, usePaged } from '@/components/pager';
 import { Card, Pill, Row, Screen, SectionTitle, go, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import {
@@ -115,10 +116,13 @@ function TaskRow({ task, last }: { task: Task; last: boolean }) {
 }
 
 function TaskList({ tasks, empty }: { tasks: Task[]; empty: string }) {
+  const paged = usePaged(tasks, 15);
   if (!tasks.length) return <Text style={[text.muted, { paddingVertical: 4 }]}>{empty}</Text>;
   return (
     <Card>
-      {tasks.map((t, i) => <TaskRow key={t.id} task={t} last={i === tasks.length - 1} />)}
+      <PageTop paged={paged} />
+      {paged.shown.map((t, i) => <TaskRow key={t.id} task={t} last={i === paged.shown.length - 1 && paged.pages === 1} />)}
+      <Pager paged={paged} noun="tasks" />
     </Card>
   );
 }
@@ -203,19 +207,19 @@ function TasksMobile() {
 
 const styles = StyleSheet.create({
   calLink: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 99, backgroundColor: '#e3edfb' },
-  calLinkText: { fontSize: 14, fontWeight: '600', color: '#1a5fb4' },
+  calLinkText: { fontSize: 13, fontWeight: '600', color: '#1a5fb4' },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
   doneText: { textDecorationLine: 'line-through', color: colors.muted },
   bell: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
   remind: { paddingHorizontal: 14, paddingBottom: 12, gap: 8 },
-  sent: { color: colors.accentDark, fontWeight: '600', fontSize: 14 },
+  sent: { color: colors.accentDark, fontWeight: '600', fontSize: 13 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 36, paddingHorizontal: 12, borderRadius: 99, justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   chipActive: { backgroundColor: colors.fg, borderColor: colors.fg },
-  chipText: { fontSize: 13, fontWeight: '600', color: colors.fg },
-  input: { flex: 1, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14, fontSize: 15, color: colors.fg, backgroundColor: colors.bg },
+  chipText: { fontSize: 12, fontWeight: '600', color: colors.fg },
+  input: { flex: 1, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14, fontSize: 14, color: colors.fg, backgroundColor: colors.bg },
   add: { width: 46, height: 46, borderRadius: 12, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14, backgroundColor: colors.warnSoft },
-  bannerText: { flex: 1, fontSize: 15, fontWeight: '600', color: '#5c4400' },
-  error: { color: colors.danger, fontSize: 13 },
+  bannerText: { flex: 1, fontSize: 14, fontWeight: '600', color: '#5c4400' },
+  error: { color: colors.danger, fontSize: 12 },
 });

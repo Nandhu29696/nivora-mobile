@@ -8,7 +8,8 @@ import { AgentsSection } from '@/components/admin/agents';
 import { HealthSection } from '@/components/admin/health';
 import { OverviewSection, type Section } from '@/components/admin/overview';
 import { Box } from '@/components/admin/shared';
-import { AdminTable } from '@/components/desktop/admin-table';
+import { AdminTable, firstSort, type Sort } from '@/components/desktop/admin-table';
+import { PageTop, Pager, useServerPaged } from '@/components/pager';
 import { TextField } from '@/components/fields';
 import { Avatar } from '@/components/profile-menu';
 import { Card, Pill, Screen, text } from '@/components/ui';
@@ -98,7 +99,10 @@ function UsersSection({ filter, setFilter }: { filter: string | null; setFilter:
   const user = useAuth((s) => s.user);
   const { wide } = useResponsive();
   const [q, setQ] = useState('');
-  const users = useAdminUsers(q, filter);
+  const [sort, setSort] = useState<Sort>({ key: 'created_at', asc: false });
+  const paging = useServerPaged(wide ? 20 : 10, `${q}|${filter}|${sort.key}|${sort.asc}`);
+  const users = useAdminUsers(q, filter, { limit: paging.size, offset: paging.offset, sort });
+  const paged = paging.info(users.data?.total);
   return (
     <View style={{ gap: 14 }}>
       <View style={[{ gap: 10 }, wide && { flexDirection: 'row', alignItems: 'center' }]}>
@@ -117,9 +121,14 @@ function UsersSection({ filter, setFilter }: { filter: string | null; setFilter:
       <Text style={styles.count}>{users.data ? `${users.data.total} ${users.data.total === 1 ? 'person' : 'people'}` : ' '}</Text>
       {users.isLoading ? <ActivityIndicator color={colors.accent} /> : users.isError ? (
         <Text style={styles.error}>{errorMessage(users.error)}</Text>
-      ) : wide ? <AdminTable users={users.data?.users ?? []} me={user?.id} /> : (
+      ) : wide ? (
+        <AdminTable users={users.data?.users ?? []} me={user?.id} sort={sort} paged={paged}
+          onSort={(k) => setSort((cur) => firstSort(k, cur))} />
+      ) : (
         <View style={{ gap: 10 }}>
+          <PageTop paged={paged} />
           {users.data?.users.map((u) => <UserCard key={u.id} u={u} me={user?.id} />)}
+          <Pager paged={paged} noun="people" />
         </View>
       )}
       <Text style={text.muted}>Role and account changes are recorded in the activity log. You can’t remove your own admin role, and there’s always at least one admin.</Text>
@@ -254,26 +263,26 @@ const styles = StyleSheet.create({
   side: { width: 220, gap: 4 },
   sideItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.md },
   sideItemOn: { backgroundColor: colors.surface, ...shadow.card },
-  sideText: { fontSize: 15, color: colors.body },
+  sideText: { fontSize: 14, color: colors.body },
   sideTextOn: { color: colors.fg, fontWeight: '600' },
   topTabs: { gap: 6, paddingRight: 8 },
   topTab: { minHeight: 40, paddingHorizontal: 16, borderRadius: radius.pill, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.75)' },
   topTabOn: { backgroundColor: colors.fg },
-  topTabText: { fontSize: 14, fontWeight: '600', color: colors.fg },
-  count: { fontSize: 15, fontWeight: '600', color: colors.body },
+  topTabText: { fontSize: 13, fontWeight: '600', color: colors.fg },
+  count: { fontSize: 14, fontWeight: '600', color: colors.body },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: radius.pill, justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chipText: { fontSize: 14, fontWeight: '600', color: colors.fg },
+  chipText: { fontSize: 13, fontWeight: '600', color: colors.fg },
   userCard: { padding: 14, gap: 10 },
   userTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   actions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   action: { minHeight: 40, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.chip, justifyContent: 'center' },
-  actionText: { fontSize: 14, fontWeight: '600', color: colors.fg },
+  actionText: { fontSize: 13, fontWeight: '600', color: colors.fg },
   roleTop: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
   roleIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   can: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   roleButton: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 'auto', paddingTop: 8 },
-  roleButtonText: { fontSize: 14, fontWeight: '600', color: colors.accentDark },
-  error: { color: colors.danger, fontSize: 13 },
+  roleButtonText: { fontSize: 13, fontWeight: '600', color: colors.accentDark },
+  error: { color: colors.danger, fontSize: 12 },
 });

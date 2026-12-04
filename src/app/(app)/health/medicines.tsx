@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { PagedList } from '@/components/pager';
 import { Button, Card, Pill, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import {
@@ -323,7 +324,7 @@ export default function Medicines() {
           <SectionTitle>Medicines</SectionTitle>
           {meds.isLoading ? <ActivityIndicator color={colors.accent} />
             : meds.isError ? <Text style={styles.error}>{errorMessage(meds.error)}</Text>
-              : meds.data?.length ? meds.data.map((m) => <MedicationCard key={m.id} med={m} />)
+              : meds.data?.length ? <PagedList items={meds.data} size={6} noun="medicines" card={false} render={(m) => <MedicationCard key={m.id} med={m} />} />
                 : <Card style={{ padding: 18 }}><Text style={text.body}>No medicines yet. Add one to get reminders.</Text></Card>}
           {!!meds.data?.length && (
             <View style={styles.legend}>
@@ -339,7 +340,7 @@ export default function Medicines() {
           <SectionTitle>Appointments</SectionTitle>
           {appts.isLoading ? <ActivityIndicator color={colors.accent} />
             : appts.data?.length ? (
-              <Card>{appts.data.map((a, i) => <AppointmentRow key={a.id} appt={a} last={i === appts.data.length - 1} />)}</Card>
+              <PagedList items={appts.data} size={8} noun="appointments" render={(a, last) => <AppointmentRow key={a.id} appt={a} last={last} />} />
             ) : <Card style={{ padding: 18 }}><Text style={text.body}>No appointments yet.</Text></Card>}
         </View>
         <View style={[styles.column, { flex: 2 }]}>
@@ -352,31 +353,31 @@ export default function Medicines() {
 }
 
 const styles = StyleSheet.create({
-  label: { fontSize: 13, fontWeight: '600', color: colors.body },
-  error: { color: colors.danger, fontSize: 14 },
-  cardTitle: { fontSize: 17, fontWeight: '700', color: colors.fg },
+  label: { fontSize: 12, fontWeight: '600', color: colors.body },
+  error: { color: colors.danger, fontSize: 13 },
+  cardTitle: { fontSize: 16, fontWeight: '700', color: colors.fg },
   columns: { flexDirection: 'row', gap: 20, alignItems: 'flex-start' },
   column: { gap: 12, minWidth: 0 },
-  input: { height: 46, borderRadius: radius.sm, borderWidth: 1, borderColor: '#d9deea', backgroundColor: colors.surface, paddingHorizontal: 14, fontSize: 15, color: colors.fg },
+  input: { height: 46, borderRadius: radius.sm, borderWidth: 1, borderColor: '#d9deea', backgroundColor: colors.surface, paddingHorizontal: 14, fontSize: 14, color: colors.fg },
   wrap: { flexDirection: 'row', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' },
   medCard: { padding: 18, gap: 16 },
   medHead: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
-  medName: { fontSize: 17, fontWeight: '700', color: colors.fg },
+  medName: { fontSize: 16, fontWeight: '700', color: colors.fg },
   medBody: { flexDirection: 'row', gap: 20, flexWrap: 'wrap' },
   icon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   round: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   dayMark: { flex: 1, maxWidth: 36, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  daySign: { fontSize: 13, fontWeight: '700' },
+  daySign: { fontSize: 12, fontWeight: '700' },
   track: { height: 8, borderRadius: 4, backgroundColor: colors.lineSoft, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 4 },
   legend: { flexDirection: 'row', gap: 16, flexWrap: 'wrap' },
   legendBox: { width: 14, height: 14, borderRadius: 4 },
   timeChip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 12, borderRadius: 999, backgroundColor: colors.accentSoft },
-  timeChipText: { fontSize: 14, fontWeight: '600', color: colors.accentDark },
+  timeChipText: { fontSize: 13, fontWeight: '600', color: colors.accentDark },
   day: { flex: 1, height: 40, borderRadius: 12, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   dayOn: { backgroundColor: colors.fg, borderColor: colors.fg },
-  dayText: { fontSize: 13, fontWeight: '600', color: colors.fg },
+  dayText: { fontSize: 12, fontWeight: '600', color: colors.fg },
   dateBox: { width: 50, height: 54, borderRadius: 14, backgroundColor: ROSE_SOFT, alignItems: 'center', justifyContent: 'center' },
   dateMon: { fontSize: 11, fontWeight: '700', color: '#7d2239', letterSpacing: 0.6 },
-  dateDay: { fontSize: 20, fontWeight: '700', color: '#7d2239', lineHeight: 22 },
+  dateDay: { fontSize: 19, fontWeight: '700', color: '#7d2239', lineHeight: 21 },
 });

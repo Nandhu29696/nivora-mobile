@@ -5,7 +5,8 @@ import { ActivityRow, EmptyState, dayLabel } from '@/components/admin/shared';
 import { TextField } from '@/components/fields';
 import { Card, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
-import { useAdminAudit, type AdminAuditEvent } from '@/core/queries';
+import { PageTop, Pager, useServerPaged } from '@/components/pager';
+import { useAdminAuditPage, type AdminAuditEvent } from '@/core/queries';
 import { colors, radius } from '@/core/theme';
 
 // Each filter is a search on the action name, which the server matches anywhere in it.
@@ -33,9 +34,11 @@ function group(events: AdminAuditEvent[]): [string, AdminAuditEvent[]][] {
 export function ActivitySection() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('');
-  const [limit, setLimit] = useState(50);
-  const audit = useAdminAudit(search.trim() || filter, limit);
-  const events = audit.data ?? [];
+  const q = search.trim() || filter;
+  const paging = useServerPaged(25, q);
+  const audit = useAdminAuditPage(q, paging.size, paging.offset);
+  const events = audit.data?.items ?? [];
+  const paged = paging.info(audit.data?.total);
 
   return (
     <View style={{ gap: 14 }}>
@@ -54,6 +57,7 @@ export function ActivitySection() {
         })}
       </View>
 
+      <PageTop paged={paged} />
       {audit.isLoading ? <ActivityIndicator color={colors.accent} /> : audit.isError ? (
         <Text style={styles.error}>{errorMessage(audit.error)}</Text>
       ) : events.length === 0 ? (
@@ -67,11 +71,7 @@ export function ActivitySection() {
         </View>
       ))}
 
-      {events.length === limit && limit < 100 && (
-        <Pressable accessibilityRole="button" onPress={() => setLimit(100)} style={styles.more}>
-          <Text style={styles.moreText}>Load older activity</Text>
-        </Pressable>
-      )}
+      <Pager paged={paged} noun="events" />
       <Text style={text.muted}>Account, role and admin actions are kept in the audit log. Message contents are never recorded.</Text>
     </View>
   );
@@ -81,9 +81,9 @@ const styles = StyleSheet.create({
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 38, paddingHorizontal: 14, borderRadius: radius.pill, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.75)' },
   chipOn: { backgroundColor: colors.fg },
-  chipText: { fontSize: 14, fontWeight: '500', color: colors.fg },
-  day: { fontSize: 12, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6, marginLeft: 4 },
+  chipText: { fontSize: 13, fontWeight: '500', color: colors.fg },
+  day: { fontSize: 11, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6, marginLeft: 4 },
   more: { minHeight: 48, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.75)', alignItems: 'center', justifyContent: 'center' },
-  moreText: { fontSize: 15, fontWeight: '600', color: colors.accentDark },
-  error: { color: colors.danger, fontSize: 14 },
+  moreText: { fontSize: 14, fontWeight: '600', color: colors.accentDark },
+  error: { color: colors.danger, fontSize: 13 },
 });

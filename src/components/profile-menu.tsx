@@ -92,9 +92,9 @@ const styles = StyleSheet.create({
     shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 8 },
   },
   who: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.lineSoft, marginBottom: 4 },
-  name: { fontSize: 15, fontWeight: '700', color: colors.fg },
-  email: { fontSize: 13, color: colors.muted },
-  badge: { alignSelf: 'flex-start', marginTop: 4, fontSize: 12, fontWeight: '700', color: colors.accentDark, backgroundColor: colors.accentSoft, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99, overflow: 'hidden' },
+  name: { fontSize: 14, fontWeight: '700', color: colors.fg },
+  email: { fontSize: 12, color: colors.muted },
+  badge: { alignSelf: 'flex-start', marginTop: 4, fontSize: 11, fontWeight: '700', color: colors.accentDark, backgroundColor: colors.accentSoft, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99, overflow: 'hidden' },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 48 },
-  itemText: { fontSize: 15, fontWeight: '600', color: colors.fg },
+  itemText: { fontSize: 14, fontWeight: '600', color: colors.fg },
 });

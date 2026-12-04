@@ -1,5 +1,5 @@
 /** React Query hooks for the Phase 1 API (tasks, approvals, reminders, notifications). */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from './api';
 import { useAuth, type User } from './auth-store';
@@ -928,27 +928,53 @@ export const useAdminAudit = (q: string, limit = 50) =>
     },
   });
 
-export const useAdminRequestLogs = (q: string, statusCode: string) =>
+/** One page of a list paged on the server; the total comes in the X-Total-Count header. */
+async function getPage<T>(path: string): Promise<{ items: T[]; total: number }> {
+  const res = await api.get<T[]>(path);
+  const total = Number(res.headers['x-total-count']);
+  return { items: res.data, total: Number.isFinite(total) ? total : res.data.length };
+}
+
+export const useAdminAuditPage = (q: string, limit: number, offset: number) =>
   useQuery({
-    queryKey: ['admin', 'request-logs', q, statusCode],
+    queryKey: ['admin', 'audit-page', q, limit, offset],
     queryFn: () => {
-      const params = new URLSearchParams({ limit: '50' });
+      const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+      if (q.trim()) params.set('q', q.trim());
+      return getPage<AdminAuditEvent>(`/api/v1/admin/audit?${params.toString()}`);
+    },
+    placeholderData: keepPreviousData,
+  });
+
+export const useAdminRequestLogs = (q: string, statusCode: string, limit = 25, offset = 0) =>
+  useQuery({
+    queryKey: ['admin', 'request-logs', q, statusCode, limit, offset],
+    queryFn: () => {
+      const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
       if (q.trim()) params.set('q', q.trim());
       if (/^[1-5]\d\d$/.test(statusCode)) params.set('status_code', statusCode);
-      return get<AdminRequestLog[]>(`/api/v1/admin/request-logs?${params.toString()}`);
+      return getPage<AdminRequestLog>(`/api/v1/admin/request-logs?${params.toString()}`);
     },
+    placeholderData: keepPreviousData,
     refetchInterval: 15_000,
   });
 
-export const useAdminUsers = (q: string, role: string | null) =>
+export type UserSort = { key: 'name' | 'created_at' | 'last_login_at'; asc: boolean };
+
+export const useAdminUsers = (q: string, role: string | null, page?: { limit: number; offset: number; sort?: UserSort }) =>
   useQuery({
-    queryKey: ['admin', 'users', q, role],
+    queryKey: ['admin', 'users', q, role, page],
     queryFn: () => {
-      const params = new URLSearchParams({ limit: '100' });
+      const params = new URLSearchParams({ limit: String(page?.limit ?? 100), offset: String(page?.offset ?? 0) });
       if (q.trim()) params.set('q', q.trim());
       if (role) params.set('role', role);
+      if (page?.sort) {
+        params.set('sort', page.sort.key);
+        params.set('order', page.sort.asc ? 'asc' : 'desc');
+      }
       return get<{ total: number; users: AdminUser[] }>(`/api/v1/admin/users?${params.toString()}`);
     },
+    placeholderData: keepPreviousData,
   });
 
 function useInvalidateAdmin() {

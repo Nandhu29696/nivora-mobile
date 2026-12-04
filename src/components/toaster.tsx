@@ -44,6 +44,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.16, maxWidth: '100%',
   },
   icon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  text: { flexShrink: 1, fontSize: 14, fontWeight: '500', color: colors.fg, lineHeight: 20 },
+  text: { flexShrink: 1, fontSize: 13, fontWeight: '500', color: colors.fg, lineHeight: 19 },
   close: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });

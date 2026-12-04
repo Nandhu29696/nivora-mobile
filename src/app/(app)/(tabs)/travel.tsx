@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { PagedList } from '@/components/pager';
 import { Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { useResponsive } from '@/core/responsive';
@@ -91,7 +92,7 @@ export default function Travel() {
   const upcomingTrips = later.length > 0 && (
     <>
       <SectionTitle>Also coming up</SectionTitle>
-      <Card>{later.map((t, i) => <TripRow key={t.id} trip={t} last={i === later.length - 1} />)}</Card>
+      <PagedList items={later} size={8} noun="trips" render={(t, last) => <TripRow key={t.id} trip={t} last={last} />} />
     </>
   );
   const ideasPanel = !!ideas.data?.length && (
@@ -103,7 +104,7 @@ export default function Travel() {
   const pastTrips = past.length > 0 && (
     <>
       <SectionTitle>Past trips</SectionTitle>
-      <Card>{past.map((t, i) => <TripRow key={t.id} trip={t} last={i === past.length - 1} />)}</Card>
+      <PagedList items={past} size={8} noun="trips" render={(t, last) => <TripRow key={t.id} trip={t} last={last} />} />
     </>
   );
 
@@ -144,12 +145,12 @@ const styles = StyleSheet.create({
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
   trip: { backgroundColor: GREEN, borderRadius: 16, padding: 16, gap: 10 },
-  city: { fontSize: 22, fontWeight: '700', color: '#fff' },
-  tripSmall: { fontSize: 13, color: '#e2eed8' },
+  city: { fontSize: 20, fontWeight: '700', color: '#fff' },
+  tripSmall: { fontSize: 12, color: '#e2eed8' },
   inDays: { backgroundColor: '#fff', borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4 },
-  inDaysText: { fontSize: 12, fontWeight: '700', color: GREEN },
+  inDaysText: { fontSize: 11, fontWeight: '700', color: GREEN },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { backgroundColor: '#355a1b', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 },
-  chipText: { color: '#fff', fontSize: 12, fontWeight: '600' },
-  error: { color: colors.danger, fontSize: 13 },
+  chipText: { color: '#fff', fontSize: 11, fontWeight: '600' },
+  error: { color: colors.danger, fontSize: 12 },
 });

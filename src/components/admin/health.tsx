@@ -4,6 +4,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Box, DataRow, EmptyState, HealthRow, whenTime } from '@/components/admin/shared';
 import { TextField } from '@/components/fields';
+import { PageTop, Pager, usePaged, useServerPaged } from '@/components/pager';
 import { IconButton, Pill, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { useAdminOperations, useAdminOverview, useAdminRequestLogs } from '@/core/queries';
@@ -19,8 +20,11 @@ export function HealthSection() {
   const [statusCode, setStatusCode] = useState('');
   const overview = useAdminOverview();
   const operations = useAdminOperations();
-  const requests = useAdminRequestLogs(requestQuery, statusCode);
+  const reqPaging = useServerPaged(15, `${requestQuery}|${statusCode}`);
+  const requests = useAdminRequestLogs(requestQuery, statusCode, reqPaging.size, reqPaging.offset);
+  const reqPaged = reqPaging.info(requests.data?.total);
   const ops = operations.data;
+  const runs = usePaged(ops?.recent_runs, 10);
   const health = overview.data?.health ?? [];
 
   return (
@@ -74,7 +78,7 @@ export function HealthSection() {
         </Box>
 
         <Box title="Recent job runs" style={wide ? styles.flex1 : undefined}>
-          {operations.isLoading ? <ActivityIndicator color={colors.accent} /> : ops?.recent_runs.length ? ops.recent_runs.slice(0, 12).map((r, i, all) => {
+          {operations.isLoading ? <ActivityIndicator color={colors.accent} /> : runs.total ? runs.shown.map((r, i, all) => {
             const failed = r.status === 'failed';
             return (
               <DataRow key={r.id} last={i === all.length - 1}>
@@ -90,6 +94,7 @@ export function HealthSection() {
               </DataRow>
             );
           }) : <EmptyState message="No job activity yet." />}
+          <Pager paged={runs} noun="runs" />
         </Box>
       </View>
 
@@ -104,7 +109,8 @@ export function HealthSection() {
               keyboardType="number-pad" maxLength={3} />
           </View>
         </View>
-        {requests.isLoading ? <ActivityIndicator color={colors.accent} /> : requests.data?.length ? requests.data.map((r, i, all) => {
+        <PageTop paged={reqPaged} />
+        {requests.isLoading ? <ActivityIndicator color={colors.accent} /> : requests.data?.items.length ? requests.data.items.map((r, i, all) => {
           const bad = r.status_code >= 500;
           return (
             <DataRow key={r.id} last={i === all.length - 1}>
@@ -116,6 +122,7 @@ export function HealthSection() {
             </DataRow>
           );
         }) : <EmptyState message="No failed or slow requests." />}
+        <Pager paged={reqPaged} noun="requests" />
         {requests.isError && <Text style={styles.error}>{errorMessage(requests.error)}</Text>}
         <Text style={text.muted}>Only failed or slow requests are kept, for 30 days, without query strings or bodies.</Text>
       </Box>
@@ -129,5 +136,5 @@ const styles = StyleSheet.create({
   flex1: { flex: 1, minWidth: 0, alignSelf: 'stretch' },
   icon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
   copy: { flex: 1, minWidth: 0, gap: 2 },
-  error: { color: colors.danger, fontSize: 13 },
+  error: { color: colors.danger, fontSize: 12 },
 });

@@ -146,11 +146,11 @@ export function EmptyState({ message }: { message: string }) {
 const styles = StyleSheet.create({
   box: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 18, gap: 10, ...shadow.card },
   boxHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 2 },
-  boxTitle: { fontSize: 18, fontWeight: '600', color: colors.fg, letterSpacing: -0.2 },
+  boxTitle: { fontSize: 17, fontWeight: '600', color: colors.fg, letterSpacing: -0.2 },
   divider: { borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
   activity: { flexDirection: 'row', gap: 12, paddingVertical: 10, alignItems: 'center' },
   activityIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  activityText: { fontSize: 14, lineHeight: 20, color: colors.fg },
+  activityText: { fontSize: 13, lineHeight: 19, color: colors.fg },
   health: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   dataRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11 },

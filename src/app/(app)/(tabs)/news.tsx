@@ -3,6 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { PageTop, Pager, usePaged } from '@/components/pager';
 import { Card, Pill, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { useResponsive } from '@/core/responsive';
@@ -157,9 +158,9 @@ export default function News() {
   const feed = useNewsFeed(topic);
   const refresh = useRefreshNews();
   const all = feed.data ?? [];
-  // Long feeds load 20 at a time, so the page doesn't run on forever.
-  const [shown, setShown] = useState(PAGE);
-  const stories = all.slice(0, shown);
+  // Long feeds come in pages of 20, so the page doesn't run on forever.
+  const paged = usePaged(all, PAGE, topic);
+  const stories = paged.shown;
 
   return (
     <Screen
@@ -184,13 +185,13 @@ export default function News() {
         {wide && (
           <View style={styles.topicRail}>
             <Text style={styles.railTitle}>Topics</Text>
-            <Pressable accessibilityRole="button" accessibilityState={{ selected: topic === null }} onPress={() => { setTopic(null); setShown(PAGE); }}
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: topic === null }} onPress={() => { setTopic(null); }}
               style={[styles.topicItem, topic === null && styles.topicActive]}>
               <Text style={[styles.topicText, topic === null && styles.topicTextActive]}>For you</Text>
               {topic === null && <Text style={styles.topicCount}>{all.length}</Text>}
             </Pressable>
             {(topics.data ?? []).map((t) => (
-              <Pressable key={t.key} accessibilityRole="button" accessibilityState={{ selected: topic === t.key }} onPress={() => { setTopic(t.key); setShown(PAGE); }}
+              <Pressable key={t.key} accessibilityRole="button" accessibilityState={{ selected: topic === t.key }} onPress={() => { setTopic(t.key); }}
                 style={[styles.topicItem, topic === t.key && styles.topicActive]}>
                 <Text style={[styles.topicText, topic === t.key && styles.topicTextActive]}>{t.label}</Text>
               </Pressable>
@@ -201,8 +202,8 @@ export default function News() {
         <View style={[styles.feedContent, wide && styles.feedContentWide]}>
           {!wide && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              <Chip label="For you" active={topic === null} onPress={() => { setTopic(null); setShown(PAGE); }} />
-              {(topics.data ?? []).map((t) => <Chip key={t.key} label={t.label} active={topic === t.key} onPress={() => { setTopic(t.key); setShown(PAGE); }} />)}
+              <Chip label="For you" active={topic === null} onPress={() => { setTopic(null); }} />
+              {(topics.data ?? []).map((t) => <Chip key={t.key} label={t.label} active={topic === t.key} onPress={() => { setTopic(t.key); }} />)}
             </ScrollView>
           )}
 
@@ -217,6 +218,7 @@ export default function News() {
             </Card>
           ) : (
             <>
+              <PageTop paged={paged} />
               <Text style={text.muted}>
                 Newest first · {all.length} stories · updated {formatAgo(new Date(feed.dataUpdatedAt).toISOString())}
               </Text>
@@ -228,11 +230,7 @@ export default function News() {
                   </View>
                 </View>
               ))}
-              {all.length > shown && (
-                <Pressable accessibilityRole="button" onPress={() => setShown((n) => n + PAGE)} style={styles.more}>
-                  <Text style={styles.moreText}>Show {Math.min(PAGE, all.length - shown)} more</Text>
-                </Pressable>
-              )}
+              <Pager paged={paged} noun="stories" style={{ paddingHorizontal: 0 }} />
             </>
           )}
           <Text style={text.muted}>
@@ -249,40 +247,40 @@ const styles = StyleSheet.create({
   feedLayout: { gap: 14 },
   feedLayoutWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 22 },
   topicRail: { width: 210, gap: 4, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.56)' },
-  railTitle: { fontSize: 12, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.7, paddingHorizontal: 10, paddingVertical: 8 },
+  railTitle: { fontSize: 11, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.7, paddingHorizontal: 10, paddingVertical: 8 },
   topicItem: { minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, borderRadius: 10 },
   topicActive: { backgroundColor: colors.surface },
-  topicText: { fontSize: 14, color: colors.body },
+  topicText: { fontSize: 13, color: colors.body },
   topicTextActive: { color: colors.fg, fontWeight: '600' },
-  topicCount: { fontSize: 12, color: colors.muted },
+  topicCount: { fontSize: 11, color: colors.muted },
   feedContent: { gap: 12 },
   list: { gap: 10 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   storyCol: { flexBasis: 380, flexGrow: 1, maxWidth: '100%' },
-  titleWide: { fontSize: 15, lineHeight: 20 },
+  titleWide: { fontSize: 14, lineHeight: 19 },
   sourcesWide: { paddingHorizontal: 14, paddingBottom: 10, marginTop: -2 },
   more: { alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 10, borderRadius: 99, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
-  moreText: { fontSize: 14, fontWeight: '600', color: colors.fg },
+  moreText: { fontSize: 13, fontWeight: '600', color: colors.fg },
   feedContentWide: { flex: 1, minWidth: 0 },
   story: { padding: 16, gap: 12, borderRadius: 18 },
   storyWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, flex: 1 },
   storyHover: { backgroundColor: '#fbfaf8' },
   thumb: { width: 96, height: 72, borderRadius: 12, backgroundColor: colors.lineSoft },
   cover: { width: '100%', height: 180, borderRadius: 12, backgroundColor: colors.lineSoft },
-  meta: { fontSize: 12, color: colors.muted },
-  title: { fontSize: 17, fontWeight: '700', color: colors.fg, lineHeight: 23 },
-  summary: { fontSize: 15, color: colors.body, lineHeight: 22 },
+  meta: { fontSize: 11, color: colors.muted },
+  title: { fontSize: 16, fontWeight: '700', color: colors.fg, lineHeight: 22 },
+  summary: { fontSize: 14, color: colors.body, lineHeight: 21 },
   readRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  readText: { fontSize: 13, fontWeight: '600', color: colors.accentDark },
+  readText: { fontSize: 12, fontWeight: '600', color: colors.accentDark },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 36, paddingHorizontal: 12, borderRadius: 99, justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
-  chipText: { fontSize: 13, fontWeight: '600', color: colors.fg },
-  input: { minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12, fontSize: 14, color: colors.fg, backgroundColor: colors.bg },
-  category: { fontSize: 12, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase' },
+  chipText: { fontSize: 12, fontWeight: '600', color: colors.fg },
+  input: { minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12, fontSize: 13, color: colors.fg, backgroundColor: colors.bg },
+  category: { fontSize: 11, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase' },
   sources: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', paddingHorizontal: 16, paddingBottom: 14, marginTop: -4 },
   source: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
-  sourceText: { fontSize: 12, fontWeight: '600', color: colors.accentDark },
-  error: { color: colors.danger, fontSize: 13 },
+  sourceText: { fontSize: 11, fontWeight: '600', color: colors.accentDark },
+  error: { color: colors.danger, fontSize: 12 },
 });

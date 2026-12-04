@@ -36,7 +36,7 @@ export function Screen({ children, title, subtitle, back, right, width = 'conten
       )}
       <View style={{ flex: 1 }}>
         {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
-        {title && <Text style={[styles.title, back && { fontSize: 24 }]}>{title}</Text>}
+        {title && <Text style={[styles.title, back && { fontSize: 22 }]}>{title}</Text>}
       </View>
       <View style={styles.headerRight}>
         {right}
@@ -206,17 +206,17 @@ export function go(href: Href) {
 }
 
 export const text = StyleSheet.create({
-  strong: { fontSize: 15, fontWeight: '600', color: colors.fg },
-  body: { fontSize: 14, lineHeight: 21, color: colors.body },
-  muted: { fontSize: 13, lineHeight: 18, color: colors.muted },
-  big: { fontSize: 24, fontWeight: '600', color: colors.fg, letterSpacing: -0.4 },
+  strong: { fontSize: 14, fontWeight: '600', color: colors.fg },
+  body: { fontSize: 13, lineHeight: 20, color: colors.body },
+  muted: { fontSize: 12, lineHeight: 17, color: colors.muted },
+  big: { fontSize: 22, fontWeight: '600', color: colors.fg, letterSpacing: -0.4 },
 });
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.pageBase },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 10 },
-  title: { fontSize: 30, fontWeight: '500', color: colors.fg, letterSpacing: -0.8 },
-  subtitle: { fontSize: 13, color: colors.muted, marginBottom: 2 },
+  title: { fontSize: 28, fontWeight: '500', color: colors.fg, letterSpacing: -0.8 },
+  subtitle: { fontSize: 12, color: colors.muted, marginBottom: 2 },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glass, marginRight: 4 },
   content: { padding: 18, paddingTop: 6, gap: 16, paddingBottom: 40 },
   headerWeb: { paddingHorizontal: 0, paddingTop: 8, paddingBottom: 0 },
@@ -227,26 +227,26 @@ const styles = StyleSheet.create({
   cardInner: { borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)' },
   panel: { backgroundColor: colors.glass, borderRadius: radius.xl, borderWidth: 1, borderColor: 'rgba(255,255,255,0.85)', ...shadow.panel, overflow: 'hidden' },
   panelHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.9)', backgroundColor: 'rgba(255,255,255,0.45)' },
-  panelTitle: { fontSize: 22, fontWeight: '500', color: colors.fg, letterSpacing: -0.6 },
-  panelSubtitle: { fontSize: 14, color: colors.muted, marginTop: 2 },
+  panelTitle: { fontSize: 20, fontWeight: '500', color: colors.fg, letterSpacing: -0.6 },
+  panelSubtitle: { fontSize: 13, color: colors.muted, marginTop: 2 },
   panelActions: { flexDirection: 'row', gap: 8 },
   panelBody: { padding: 14, gap: 10 },
   iconButton: { alignItems: 'center', justifyContent: 'center' },
   iconButtonHover: { backgroundColor: colors.lineSoft, transform: [{ scale: 1.04 }] },
   chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.chip, flexDirection: 'row', alignItems: 'center', gap: 6 },
   chipHover: { backgroundColor: colors.lineSoft },
-  chipText: { fontSize: 14, fontWeight: '500' },
+  chipText: { fontSize: 13, fontWeight: '500' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
   rowDivider: { borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
   rowHover: { backgroundColor: colors.bg },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   buttonHover: { opacity: 0.92, transform: [{ translateY: -1 }] },
   buttonSecondaryHover: { backgroundColor: colors.lineSoft },
-  section: { fontSize: 15, fontWeight: '600', color: colors.body, marginBottom: -6, marginTop: 4 },
+  section: { fontSize: 14, fontWeight: '600', color: colors.body, marginBottom: -6, marginTop: 4 },
   pill: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' },
-  pillText: { fontSize: 12, fontWeight: '600' },
+  pillText: { fontSize: 11, fontWeight: '600' },
   agentIcon: { alignItems: 'center', justifyContent: 'center' },
   button: { minHeight: 48, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20, flex: 1 },
   buttonSecondary: { backgroundColor: colors.chip },
-  buttonText: { fontSize: 15, fontWeight: '600' },
+  buttonText: { fontSize: 14, fontWeight: '600' },
 });

@@ -139,9 +139,9 @@ const styles = StyleSheet.create({
   days: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   day: { width: 52, height: 42, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   dayOn: { backgroundColor: colors.fg, borderColor: colors.fg },
-  dayText: { fontSize: 14, fontWeight: '600', color: colors.body },
+  dayText: { fontSize: 13, fontWeight: '600', color: colors.body },
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   field: { flex: 1, minWidth: 140, gap: 6 },
-  label: { fontSize: 13, fontWeight: '600', color: colors.body },
-  input: { height: 46, borderRadius: radius.sm, borderWidth: 1, borderColor: '#d9deea', backgroundColor: colors.surface, paddingHorizontal: 14, fontSize: 15, color: colors.fg },
+  label: { fontSize: 12, fontWeight: '600', color: colors.body },
+  input: { height: 46, borderRadius: radius.sm, borderWidth: 1, borderColor: '#d9deea', backgroundColor: colors.surface, paddingHorizontal: 14, fontSize: 14, color: colors.fg },
 });
