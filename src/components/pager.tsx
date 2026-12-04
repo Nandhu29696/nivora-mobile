@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/ui';
@@ -13,26 +13,24 @@ import { colors } from '@/core/theme';
  * the top of the list when the page changes.
  */
 
-type ViewRef = ComponentRef<typeof View>;
-
 export type PageInfo = {
   page: number; pages: number; total: number; size: number;
-  setPage: (n: number) => void; anchor: React.RefObject<ViewRef | null>;
+  setPage: (n: number) => void; anchor: string; // id of the PageTop marker
 };
 export type Paged<T> = PageInfo & { shown: T[] };
 
 /** The current page (back to the first when resetKey changes) and the scroll-back anchor. */
 function usePageState(resetKey: unknown) {
   const [state, setState] = useState({ page: 0, key: resetKey });
-  const anchor = useRef<ViewRef | null>(null);
+  const anchor = `page-top-${useId().replace(/:/g, '')}`;
   if (state.key !== resetKey) setState({ page: 0, key: resetKey }); // a new filter or search starts at page one
   const page = state.key === resetKey ? state.page : 0;
   const go = (n: number) => {
     setState({ page: n, key: resetKey });
     if (Platform.OS === 'web') {
-      const el = anchor.current as unknown as { getBoundingClientRect?: () => DOMRect; scrollIntoView?: (o: object) => void } | null;
+      const el = typeof document === 'undefined' ? null : document.getElementById(anchor);
       // Only scroll when the top of the list is off screen above.
-      if (el?.getBoundingClientRect && el.getBoundingClientRect().top < 0) el.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+      if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }
   };
   return { page, go, anchor };
@@ -64,7 +62,7 @@ export function useServerPaged(size = 25, resetKey?: unknown) {
 
 /** Invisible marker at the top of a paged list (the website scrolls back to it). */
 export function PageTop({ paged }: { paged: PageInfo }) {
-  return <View ref={paged.anchor} style={{ height: 0 }} />;
+  return <View nativeID={paged.anchor} style={{ height: 0 }} />;
 }
 
 /** Page numbers to show: first, last, and the ones around the current page, with gaps. */
