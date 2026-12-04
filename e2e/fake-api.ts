@@ -1,0 +1,69 @@
+import type { Page, Request } from '@playwright/test';
+
+/**
+ * A stand-in for the backend, inside the browser: every call to the API is answered here, so
+ * the tests need no server or database. The app is pointed at http://api.test (see
+ * playwright.config.ts), which doesn't exist, so nothing can reach a real backend by mistake.
+ *
+ * Tests set `routes` for the endpoints a page needs; anything else returns 404 and is listed in
+ * `unexpected`, so a test can say the page asked for nothing it didn't plan for.
+ */
+export type Handler = (body: unknown, req: Request) => unknown;
+
+export type FakeApi = {
+  routes: Record<string, Handler>;
+  calls: { method: string; path: string; body: unknown }[];
+  unexpected: string[];
+};
+
+export const USER = {
+  id: '00000000-0000-4000-8000-000000000001',
+  email: 'sam@example.test',
+  email_verified: true,
+  display_name: 'Sam',
+  avatar_url: null,
+  roles: ['user'],
+  profile: { timezone: 'Europe/London', language: 'en', phone: null },
+};
+
+export async function fakeApi(page: Page, routes: Record<string, Handler>): Promise<FakeApi> {
+  const api: FakeApi = {
+    routes: {
+      // Signed in: the web app asks for a fresh access token with its cookie on start-up.
+      'POST /api/v1/auth/refresh': () => ({ access_token: 'test', refresh_token: null, expires_in: 900, user: USER }),
+      // The app saves the browser's time zone to the profile on start-up.
+      'PATCH /api/v1/me': (body) => ({ ...USER, profile: { ...USER.profile, ...(body as object) } }),
+      ...routes,
+    },
+    calls: [],
+    unexpected: [],
+  };
+  await page.route('http://api.test/**', async (route) => {
+    const req = route.request();
+    const origin = (await req.headerValue('origin')) ?? '*';
+    const cors = {
+      'Access-Control-Allow-Origin': origin,
+      'Access-Control-Allow-Credentials': 'true',
+      'Access-Control-Allow-Headers': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE',
+      'Access-Control-Expose-Headers': 'X-Total-Count',
+    };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const url = new URL(req.url());
+    const key = `${req.method()} ${url.pathname}`;
+    let body: unknown = null;
+    try {
+      body = req.postDataJSON();
+    } catch {
+      body = req.postData();
+    }
+    api.calls.push({ method: req.method(), path: url.pathname + url.search, body });
+    const handler = api.routes[key];
+    if (!handler) {
+      api.unexpected.push(key);
+      return route.fulfill({ status: 404, headers: cors, json: { detail: 'Not faked in this test' } });
+    }
+    return route.fulfill({ status: 200, headers: cors, json: handler(body, req) ?? null });
+  });
+  return api;
+}
