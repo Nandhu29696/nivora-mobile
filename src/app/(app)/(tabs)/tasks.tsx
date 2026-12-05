@@ -17,6 +17,7 @@ import {
   type TaskView,
 } from '@/core/queries';
 import { TasksDesktop } from '@/components/desktop/tasks-desktop';
+import { laterToday } from '@/core/due';
 import { useResponsive } from '@/core/responsive';
 import { AGENTS, colors, type AgentKey } from '@/core/theme';
 
@@ -30,13 +31,11 @@ const VIEWS: { key: TaskView; label: string }[] = [
 type DueChoice = 'today' | 'tomorrow' | 'none';
 
 function dueFor(choice: DueChoice): string | null {
-  const d = new Date();
   if (choice === 'none') return null;
-  if (choice === 'today') d.setHours(18, 0, 0, 0);
-  else {
-    d.setDate(d.getDate() + 1);
-    d.setHours(9, 0, 0, 0);
-  }
+  if (choice === 'today') return laterToday().at.toISOString();
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(9, 0, 0, 0);
   return d.toISOString();
 }
 
@@ -103,7 +102,7 @@ function TaskRow({ task, last }: { task: Task; last: boolean }) {
               <View style={styles.chips}>
                 {remindOptions(task).map((o) => (
                   <Chip key={o.label} label={o.label} active={false}
-                    onPress={() => propose.mutate({ taskId: task.id, remindAt: o.at })} />
+                    onPress={() => { if (!propose.isPending) propose.mutate({ taskId: task.id, remindAt: o.at }); }} />
                 ))}
               </View>
               {propose.isError && <Text style={styles.error}>{errorMessage(propose.error)}</Text>}
@@ -169,7 +168,7 @@ function TasksMobile() {
           </Pressable>
         </View>
         <View style={styles.chips}>
-          <Chip label="Today 18:00" active={due === 'today'} onPress={() => setDue('today')} />
+          <Chip label={laterToday().label} active={due === 'today'} onPress={() => setDue('today')} />
           <Chip label="Tomorrow 9:00" active={due === 'tomorrow'} onPress={() => setDue('tomorrow')} />
           <Chip label="No date" active={due === 'none'} onPress={() => setDue('none')} />
         </View>

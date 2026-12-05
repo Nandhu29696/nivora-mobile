@@ -87,7 +87,11 @@ export default function Approvals() {
 
         <View style={styles.column}>
           <SectionTitle>Scheduled reminders</SectionTitle>
-          {reminders.data?.length ? (
+          {reminders.isLoading ? (
+            <ActivityIndicator color={colors.accent} />
+          ) : reminders.isError ? (
+            <Text style={styles.error}>{errorMessage(reminders.error)}</Text>
+          ) : reminders.data?.length ? (
             <Card>
               <PageTop paged={scheduled} />
               {scheduled.shown.map((r, i) => (

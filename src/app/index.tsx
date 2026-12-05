@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Landing } from '@/components/landing';
+import { Offline } from '@/components/offline';
 
 import { useAuth } from '@/core/auth-store';
 import { AGENT_ORDER, AGENTS } from '@/core/theme';
@@ -25,6 +26,7 @@ export default function Splash() {
   }
   if (minTimePassed && status === 'signedIn') return <Redirect href="/dashboard" />;
   if (minTimePassed && status === 'signedOut') return <Redirect href="/login" />;
+  if (minTimePassed && status === 'offline') return <Offline />;
 
   return (
     <View style={styles.root}>

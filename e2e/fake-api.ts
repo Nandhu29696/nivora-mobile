@@ -10,6 +10,9 @@ import type { Page, Request } from '@playwright/test';
  */
 export type Handler = (body: unknown, req: Request) => unknown;
 
+/** Answer after a pause, to test what the app does while a request is still on its way. */
+export const slowly = <T,>(ms: number, value: T): Promise<T> => new Promise((r) => setTimeout(() => r(value), ms));
+
 export type FakeApi = {
   routes: Record<string, Handler>;
   calls: { method: string; path: string; body: unknown }[];
@@ -79,7 +82,7 @@ export async function fakeApi(page: Page, routes: Record<string, Handler>): Prom
       api.unexpected.push(key);
       return route.fulfill({ status: 404, headers: cors, json: { detail: 'Not faked in this test' } });
     }
-    const out = handler(body, req);
+    const out = await handler(body, req);
     if (out && typeof out === 'object' && RAW in out) {
       const raw = (out as Raw)[RAW];
       return route.fulfill({ status: raw.status, headers: cors, contentType: raw.contentType, body: raw.body });

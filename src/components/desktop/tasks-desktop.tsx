@@ -21,6 +21,7 @@ import {
   type Task,
   type TaskView,
 } from '@/core/queries';
+import { laterToday } from '@/core/due';
 import { AGENTS, colors, radius, shadow, type AgentKey } from '@/core/theme';
 
 /** Desktop web layout for Tasks: views | table | detail. The phone layout is in app/(app)/(tabs)/tasks.tsx. */
@@ -47,8 +48,9 @@ function at(day: 'today' | 'tomorrow' | 'week', hour: number): string {
   d.setHours(hour, 0, 0, 0);
   return d.toISOString();
 }
-const DUE_CHOICES: { label: string; value: () => string | null }[] = [
-  { label: 'Today 18:00', value: () => at('today', 18) },
+/** Built when shown, so "later today" is still ahead of now (see laterToday). */
+const dueChoices = (): { label: string; value: () => string | null }[] => [
+  { label: laterToday().label, value: () => laterToday().at.toISOString() },
   { label: 'Tomorrow 9:00', value: () => at('tomorrow', 9) },
   { label: 'Next week', value: () => at('week', 9) },
   { label: 'No date', value: () => null },
@@ -76,7 +78,7 @@ function QuickAdd({ inputRef }: { inputRef: React.RefObject<ComponentRef<typeof 
   const [focused, setFocused] = useState(false);
   const add = () => {
     if (!title.trim()) return;
-    create.mutate({ title: title.trim(), due_at: DUE_CHOICES[due].value(), priority }, { onSuccess: () => setTitle('') });
+    create.mutate({ title: title.trim(), due_at: dueChoices()[due].value(), priority }, { onSuccess: () => setTitle('') });
   };
   return (
     <Card style={styles.quick}>
@@ -94,7 +96,7 @@ function QuickAdd({ inputRef }: { inputRef: React.RefObject<ComponentRef<typeof 
       </View>
       <View style={styles.quickOptions}>
         <Text style={styles.optLabel}>Due</Text>
-        {DUE_CHOICES.map((d, i) => (
+        {dueChoices().map((d, i) => (
           <Chip key={d.label} label={d.label} icon={due === i ? 'checkmark' : undefined} tone={due === i ? 'accent' : 'default'} onPress={() => setDue(i)} />
         ))}
         <View style={styles.sep} />
@@ -150,7 +152,7 @@ ${task.location}` : ''}</Text>
         <>
           <Text style={styles.detailLabel}>Due · {task.due_at ? formatDue(task.due_at) : 'no date'}</Text>
           <View style={styles.wrap}>
-            {DUE_CHOICES.map((d) => (
+            {dueChoices().map((d) => (
               <Chip key={d.label} label={d.label} onPress={() => update.mutate({ id: task.id, due_at: d.value() })} />
             ))}
           </View>
@@ -269,11 +271,11 @@ export function TasksDesktop() {
               <Text style={styles.bulkText}>{selected.size} selected</Text>
               {view !== 'done' && (
                 <Chip label="Mark complete" icon="checkmark" tone="accent" disabled={bulk.isPending}
-                  onPress={() => bulk.mutate({ ids: [...selected], action: 'done' }, { onSuccess: () => setSelected(new Set()) })} />
+                  onPress={() => bulk.mutate({ ids: [...selected], action: 'done' }, { onSettled: () => setSelected(new Set()) })} />
               )}
               <Chip label="Delete" icon="trash-outline" tone="danger" disabled={bulk.isPending} onPress={() => {
                 if (globalThis.confirm?.(`Delete ${selected.size} task${selected.size > 1 ? 's' : ''}?`)) {
-                  bulk.mutate({ ids: [...selected], action: 'delete' }, { onSuccess: () => setSelected(new Set()) });
+                  bulk.mutate({ ids: [...selected], action: 'delete' }, { onSettled: () => setSelected(new Set()) });
                 }
               }} />
               <Chip label="Clear" onPress={() => setSelected(new Set())} />

@@ -218,7 +218,9 @@ const styles = StyleSheet.create({
   title: { fontSize: 28, fontWeight: '500', color: colors.fg, letterSpacing: -0.8 },
   subtitle: { fontSize: 12, color: colors.muted, marginBottom: 2 },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glass, marginRight: 4 },
-  content: { padding: 18, paddingTop: 6, gap: 16, paddingBottom: 40 },
+  // Room at the end for the floating assistant button (56 px, 20 px from the edge), so it
+  // never covers the last row's buttons.
+  content: { padding: 18, paddingTop: 6, gap: 16, paddingBottom: 96 },
   headerWeb: { paddingHorizontal: 0, paddingTop: 8, paddingBottom: 0 },
   headerWide: { paddingTop: 10 },
   contentWeb: { paddingHorizontal: 20, gap: 14 },

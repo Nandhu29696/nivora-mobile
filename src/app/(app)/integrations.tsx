@@ -3,6 +3,7 @@ import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef } from 'react';
 
 import { returnOutcome } from '@/core/connect';
+import { refreshGoogleData } from '@/core/queries';
 import { toast } from '@/core/toast';
 
 /**
@@ -18,7 +19,7 @@ export default function IntegrationsReturn() {
   useEffect(() => {
     if (done.current) return;
     done.current = true;
-    const refresh = () => Promise.all(['integrations', 'agenda', 'email'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+    const refresh = () => refreshGoogleData(qc);
     const service = params.service === 'gmail' || params.service === 'calendar' ? params.service : null;
     if (!service || !params.status) {
       refresh();

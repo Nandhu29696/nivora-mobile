@@ -54,7 +54,9 @@ function Message({ item }: { item: ChatItem }) {
   );
 }
 
-function History({ current, onOpen }: { current: string | null; onOpen: (id: string) => void }) {
+function History({ current, onOpen, onDeleted }: {
+  current: string | null; onOpen: (id: string) => void; onDeleted: (id: string) => void;
+}) {
   const list = useConversations();
   const remove = useDeleteConversation();
   if (list.isLoading) return <ActivityIndicator color={colors.accent} style={{ marginTop: 20 }} />;
@@ -69,7 +71,7 @@ function History({ current, onOpen }: { current: string | null; onOpen: (id: str
             <Text style={styles.historyDate}>{new Date(c.updated_at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</Text>
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={`Delete “${c.title}”`} hitSlop={8}
-            onPress={() => remove.mutate(c.id)} disabled={remove.isPending}>
+            onPress={() => remove.mutate(c.id, { onSuccess: () => onDeleted(c.id) })} disabled={remove.isPending}>
             <Ionicons name="trash-outline" size={16} color={colors.muted} />
           </Pressable>
         </View>
@@ -97,15 +99,17 @@ export function ChatView({ conversationId = null, onConversation, pending, onPen
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const name = useAuth((s) => s.user?.display_name?.split(' ')[0]);
-  const { send, busy } = chat;
+  const { send, busy, loading } = chat;
 
   useEffect(() => {
-    if (!pending || busy) return;
+    // Wait for a remembered conversation to load, so the question joins it instead of
+    // being replaced by it.
+    if (!pending || busy || loading) return;
     onPendingSent?.();
     // Show the chat, not the history, for the question that just arrived.
     queueMicrotask(() => setShowHistory(false));
     void send(pending);
-  }, [pending, busy, send, onPendingSent]);
+  }, [pending, busy, loading, send, onPendingSent]);
 
   const submit = (text = draft) => {
     if (!text.trim() || busy) return;
@@ -140,7 +144,8 @@ export function ChatView({ conversationId = null, onConversation, pending, onPen
         onContentSizeChange={() => { if (!showHistory) scroll.current?.scrollToEnd({ animated: true }); }}
         keyboardShouldPersistTaps="handled">
         {showHistory ? (
-          <History current={chat.conversationId} onOpen={(id) => { setShowHistory(false); void chat.open(id); }} />
+          <History current={chat.conversationId} onOpen={(id) => { setShowHistory(false); void chat.open(id); }}
+            onDeleted={(id) => { if (id === chat.conversationId) chat.startOver(); }} />
         ) : chat.loading ? (
           <ActivityIndicator color={colors.accent} style={{ marginTop: 20 }} />
         ) : chat.items.length ? (

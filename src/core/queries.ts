@@ -1,5 +1,5 @@
 /** React Query hooks for the Phase 1 API (tasks, approvals, reminders, notifications). */
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { api } from './api';
 import { useAuth, type User } from './auth-store';
@@ -154,7 +154,7 @@ export const usePreferences = () =>
 function useInvalidate() {
   const qc = useQueryClient();
   return () =>
-    Promise.all(['tasks', 'agenda', 'calendar', 'approvals', 'reminders', 'notifications', 'trip'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+    Promise.all(['tasks', 'agenda', 'calendar', 'approvals', 'reminders', 'notifications', 'trip', 'brief'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
 export function useCreateTask() {
@@ -203,11 +203,17 @@ export function useBulkTasks() {
   return useMutation({
     meta: { success: (v: { ids: string[]; action: 'done' | 'delete' }) => `${v.ids.length} ${v.ids.length === 1 ? 'task' : 'tasks'} ${v.action === 'done' ? 'completed' : 'deleted'}` },
     mutationFn: async ({ ids, action }: { ids: string[]; action: 'done' | 'delete' }) => {
-      await Promise.all(ids.map((id) => (action === 'done'
+      const results = await Promise.allSettled(ids.map((id) => (action === 'done'
         ? api.patch(`/api/v1/tasks/${id}`, { done: true })
         : api.delete(`/api/v1/tasks/${id}`))));
+      const failed = results.filter((r) => r.status === 'rejected').length;
+      if (failed) {
+        const did = action === 'done' ? 'completed' : 'deleted';
+        throw new Error(`${ids.length - failed} of ${ids.length} ${did}; ${failed} couldn’t be. Try those again.`);
+      }
     },
-    onSuccess: invalidate,
+    // Refresh either way: some may have gone through even if others failed.
+    onSettled: invalidate,
   });
 }
 
@@ -273,15 +279,19 @@ export async function startGoogleConnect(service: Integration['service'], return
   return data.authorization_url;
 }
 
+/** Everything that shows Google data: refreshed after connecting or disconnecting Gmail or
+ * Calendar, so no screen keeps showing what it had before. */
+export function refreshGoogleData(qc: QueryClient) {
+  return Promise.all(['integrations', 'agenda', 'calendar', 'email', 'tasks', 'brief']
+    .map((k) => qc.invalidateQueries({ queryKey: [k] })));
+}
+
 export function useDisconnect() {
   const qc = useQueryClient();
   return useMutation({
     meta: { success: 'Disconnected' },
     mutationFn: (service: Integration['service']) => api.post(`/api/v1/integrations/google/${service}/disconnect`),
-    onSuccess: () => Promise.all([
-      qc.invalidateQueries({ queryKey: ['integrations'] }),
-      qc.invalidateQueries({ queryKey: ['agenda'] }),
-    ]),
+    onSuccess: () => refreshGoogleData(qc),
   });
 }
 

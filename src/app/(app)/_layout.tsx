@@ -6,6 +6,7 @@ import { api } from '@/core/api';
 import { useAuth } from '@/core/auth-store';
 import { WebShell } from '@/components/web-shell';
 import { AssistantLauncher } from '@/components/chat/assistant-launcher';
+import { Offline } from '@/components/offline';
 import { registerForPush, usePushStatus } from '@/core/push';
 import { useResponsive } from '@/core/responsive';
 import { resumeWebPush } from '@/core/web-push';
@@ -29,6 +30,7 @@ export default function SignedInLayout() {
 
   if (status === 'loading') return null;
   if (status === 'signedOut') return <Redirect href="/login" />;
+  if (status === 'offline') return <Offline />;
   const stack = <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.pageBase } }} />;
   // The web is a website at every width: its top bar sits above every signed-in page.
   if (web) return <WebShell>{stack}</WebShell>;

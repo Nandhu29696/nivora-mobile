@@ -74,6 +74,16 @@ export async function streamChat(message: string, conversationId: string | null,
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
+  const handle = (block: string) => {
+    for (const line of block.split(/\r?\n/)) {
+      if (!line.startsWith('data:')) continue;
+      try {
+        onEvent(JSON.parse(line.slice(5)) as ChatEvent);
+      } catch {
+        // Not an event we understand (e.g. "[DONE]" from a proxy): skip it.
+      }
+    }
+  };
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -81,12 +91,10 @@ export async function streamChat(message: string, conversationId: string | null,
     // Events are separated by a blank line; keep any unfinished one for the next chunk.
     const blocks = buffer.split(/\r?\n\r?\n/);
     buffer = blocks.pop() ?? '';
-    for (const block of blocks) {
-      for (const line of block.split(/\r?\n/)) {
-        if (line.startsWith('data:')) onEvent(JSON.parse(line.slice(5)) as ChatEvent);
-      }
-    }
+    blocks.forEach(handle);
   }
+  // The stream may end without a final blank line: the last event still counts.
+  handle(buffer + decoder.decode());
 }
 
 // --- Saved conversations ---------------------------------------------------------------
@@ -158,7 +166,8 @@ export function useChat(initialId: string | null = null, onConversation?: (id: s
   useEffect(() => {
     if (initialId) {
       api.get<{ messages: StoredMessage[] }>(`/api/v1/assistant/conversations/${initialId}`)
-        .then(({ data }) => setItems(data.messages.map(fromStored)))
+        // A question may already have been sent meanwhile: never replace it with the old ones.
+        .then(({ data }) => setItems((prev) => (prev.length ? prev : data.messages.map(fromStored))))
         .catch(() => setConversation(null))  // gone (deleted, or pruned): start a new one
         .finally(() => setLoading(false));
     }
@@ -220,7 +229,9 @@ export function useChat(initialId: string | null = null, onConversation?: (id: s
       // Whatever happened, the answer stops "typing"; an empty stopped answer disappears.
       update((prev) => prev
         .filter((i) => !(i.id === answerId && i.role === 'assistant' && !i.text && ctrl.signal.aborted))
-        .map((i) => (i.id === answerId && i.role === 'assistant' ? { ...i, streaming: false } : i))
+        .map((i) => (i.id === answerId && i.role === 'assistant'
+          ? { ...i, streaming: false, ...(!i.text ? { text: 'No answer came back. Try again.', error: true } : {}) }
+          : i))
         .filter((i) => !(i.role === 'tool' && i.status === 'running' && ctrl.signal.aborted)));
       setBusy(false);
       abort.current = null;

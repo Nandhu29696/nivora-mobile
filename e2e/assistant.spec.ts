@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { failWith, fakeApi, sse, USER, type FakeApi } from './fake-api';
+import { failWith, fakeApi, slowly, sse, USER, type FakeApi } from './fake-api';
 
 // The assistant chat: asking from the top bar opens the panel, answers stream in with cards
 // for what was looked up, conversations are kept, and without an AI model the quick look
@@ -177,4 +177,58 @@ test('admins see the assistant’s model, messages and tokens, without what was 
   await expect(page.getByText('Sam').first()).toBeVisible();
   await expect(page.getByText('Looked up: log_health').first()).toBeVisible();
   expect(api.calls.some((c) => c.path === '/api/v1/admin/usage/assistant?days=7')).toBe(true);
+});
+
+test('a question asked while the last conversation is still loading isn’t lost', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the top bar and panel are the website’s');
+  const api = await assistantApi(page);
+  api.routes['GET /api/v1/assistant/conversations/c1'] = () => slowly(1500, {
+    id: 'c1', title: 'Earlier', updated_at: '2026-12-04T10:00:00Z',
+    messages: [{ id: '1', role: 'user', content: 'An earlier question', tool_name: null, card: null }],
+  });
+  await page.goto('/weather');
+  const ask = page.getByLabel('Ask Personal AI Agent');
+  await ask.fill('What’s due today?');
+  await ask.press('Enter');
+  const panel = page.getByRole('dialog', { name: 'Assistant' });
+  await expect(panel.getByText('You have one task today: call Sam.')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // The panel remembers conversation c1 and reloads it (slowly) when it opens again.
+  await ask.fill('Will it rain?');
+  await ask.press('Enter');
+  await expect(panel.getByText('Will it rain?')).toBeVisible();
+  await expect(panel.getByText('You said hello earlier.')).toBeVisible();
+  await page.waitForTimeout(1800);  // the slow load has landed: still there
+  await expect(panel.getByText('Will it rain?')).toBeVisible();
+  await expect(panel.getByText('You said hello earlier.')).toBeVisible();
+  expect(chatBodies(api).at(-1)).toEqual({ message: 'Will it rain?', conversation_id: 'c1' });
+});
+
+test('deleting the open conversation starts a new one', async ({ page }) => {
+  const api = await assistantApi(page);
+  let saved = [{ id: 'c9', title: 'Weekend plans', updated_at: '2026-12-04T10:00:00Z' }];
+  api.routes['GET /api/v1/assistant/conversations'] = () => saved;
+  api.routes['GET /api/v1/assistant/conversations/c9'] = () => ({
+    id: 'c9', title: 'Weekend plans', updated_at: '2026-12-04T10:00:00Z',
+    messages: [{ id: '3', role: 'assistant', content: 'Yes, light rain on Saturday.', tool_name: null, card: null }],
+  });
+  api.routes['DELETE /api/v1/assistant/conversations/c9'] = () => {
+    saved = [];
+    return null;
+  };
+  await page.goto('/assistant');
+  await page.getByRole('button', { name: 'Conversations' }).click();
+  await page.getByRole('button', { name: /^Weekend plans/ }).click();
+  await expect(page.getByText('Yes, light rain on Saturday.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Conversations' }).click();
+  await page.getByRole('button', { name: 'Delete “Weekend plans”' }).click();
+  await expect(page.getByText('No conversations yet.')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to chat' }).click();
+  await expect(page.getByText('Yes, light rain on Saturday.')).toHaveCount(0);
+  await page.getByLabel('Message the assistant').fill('Hello');
+  await page.getByLabel('Message the assistant').press('Enter');
+  await expect(page.getByText('You have one task today: call Sam.')).toBeVisible();
+  expect(chatBodies(api).at(-1)).toEqual({ message: 'Hello', conversation_id: null });
 });

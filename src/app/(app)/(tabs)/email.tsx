@@ -11,6 +11,7 @@ import { errorMessage } from '@/core/api';
 import { connectGoogle } from '@/core/connect';
 import {
   formatAgo,
+  refreshGoogleData,
   useDraftReply,
   useEmailMessages,
   useEmailOverview,
@@ -42,10 +43,15 @@ function ConnectGmail({ reconnect }: { reconnect: boolean }) {
   const [message, setMessage] = useState<string | null>(null);
   const connect = async () => {
     setBusy(true);
-    const outcome = await connectGoogle('gmail');
-    setMessage(outcome.ok ? 'Connected. Your recent email is being sorted…' : outcome.message);
-    await Promise.all([qc.invalidateQueries({ queryKey: ['email'] }), qc.invalidateQueries({ queryKey: ['integrations'] })]);
-    setBusy(false);
+    try {
+      const outcome = await connectGoogle('gmail');
+      setMessage(outcome.ok ? 'Connected. Your recent email is being sorted…' : outcome.message);
+      await refreshGoogleData(qc);
+    } catch (e) {
+      setMessage(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <Card style={{ padding: 16, gap: 10 }}>

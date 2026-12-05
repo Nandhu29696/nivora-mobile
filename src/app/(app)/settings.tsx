@@ -8,7 +8,7 @@ import { Button, Card, Row, Screen, SectionTitle, go, text } from '@/components/
 import { errorMessage } from '@/core/api';
 import { useAuth } from '@/core/auth-store';
 import { connectGoogle } from '@/core/connect';
-import { useAccount, useDisconnect, useEmailExport, useIntegrations, type Integration } from '@/core/queries';
+import { refreshGoogleData, useAccount, useDisconnect, useEmailExport, useIntegrations, type Integration } from '@/core/queries';
 import { useResponsive } from '@/core/responsive';
 import { colors, radius, type IconName } from '@/core/theme';
 
@@ -71,11 +71,17 @@ function ServiceConnection({
   const connect = async () => {
     setBusy(true);
     setMessage(null);
-    const outcome = await connectGoogle(item.service);
-    setMessage(outcome.message);
-    setMessageOk(outcome.ok);
-    await Promise.all(['integrations', 'agenda', 'email'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
-    setBusy(false);
+    try {
+      const outcome = await connectGoogle(item.service);
+      setMessage(outcome.message);
+      setMessageOk(outcome.ok);
+      await refreshGoogleData(qc);
+    } catch (e) {
+      setMessage(errorMessage(e));
+      setMessageOk(false);
+    } finally {
+      setBusy(false);  // never stuck on "Connecting…"
+    }
   };
 
   return (

@@ -22,7 +22,8 @@ export type User = {
 type TokenPair = { access_token: string; refresh_token: string | null; expires_in: number; user: User };
 
 type AuthState = {
-  status: 'loading' | 'signedOut' | 'signedIn';
+  /** offline: the phone has a saved sign-in but couldn't reach the server to use it. */
+  status: 'loading' | 'signedOut' | 'signedIn' | 'offline';
   user: User | null;
   /** Kept in memory only. The refresh token lives in the Keystore / Keychain (localStorage on web). */
   accessToken: string | null;
@@ -100,8 +101,14 @@ export const useAuth = create<AuthState>((set, get) => {
     bootstrap: async () => {
       // Web builds before the cookie change kept the token in localStorage: remove it.
       if (IS_WEB) await deleteToken(REFRESH_KEY);
+      if (get().status === 'offline') set({ status: 'loading', error: null });  // trying again
       const token = await refresh();
-      if (!token && get().status === 'loading') set({ status: 'signedOut' });
+      if (!token && get().status === 'loading') {
+        // A refused sign-in (401) has already signed out and removed the saved token. If the
+        // token is still here, the server just couldn't be reached: keep it and say so.
+        const kept = !IS_WEB && !!(await getToken(REFRESH_KEY));
+        set({ status: kept ? 'offline' : 'signedOut' });
+      }
     },
 
     signInWithGoogle: () =>
