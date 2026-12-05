@@ -15,15 +15,16 @@ import { colors, radius, shadow } from '@/core/theme';
 export default function AssistantScreen() {
   const { q } = useLocalSearchParams<{ q?: string }>();
   const { web } = useResponsive();
-  // The question it was opened with is sent once.
-  const [pending, setPending] = useState<string | null>(q?.trim() || null);
+  // A question typed in the app's own assistant bar is sent once. One in the URL (?q=, a link
+  // anyone could make) is only put in the box: the user reads it and presses Send themselves.
+  const [pending, setPending] = useState<string | null>(() => useChatPanel.getState().takePending());
   const conversationId = useChatPanel((s) => s.conversationId);
   const setConversation = useChatPanel((s) => s.setConversation);
-  const [initial] = useState(() => (q ? null : conversationId));
+  const [initial] = useState(() => (pending ? null : conversationId));
 
   const chat = (
     <ChatView conversationId={initial} onConversation={setConversation}
-      pending={pending} onPendingSent={() => setPending(null)} />
+      pending={pending} onPendingSent={() => setPending(null)} initialDraft={q?.trim().slice(0, 2000)} />
   );
 
   if (web) {

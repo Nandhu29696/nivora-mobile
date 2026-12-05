@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { IS_WEB, api, errorMessage, setTokenHooks } from './api';
 import { getGoogleIdToken, googleSignOut } from './google';
 import { deleteToken, getToken, setToken } from './token-storage';
+import { unregisterPush } from './push';
 import { disableWebPush } from './web-push';
 
 const REFRESH_KEY = 'personal-ai-agent.refresh_token';
@@ -157,8 +158,9 @@ export const useAuth = create<AuthState>((set, get) => {
       }),
 
     signOutEverywhere: async () => {
-      // This browser stops getting the signed-out person's alerts (needs the session, so first).
+      // This device stops getting the signed-out person's alerts (needs the session, so first).
       if (IS_WEB) await disableWebPush();
+      else await unregisterPush();
       await api.post('/api/v1/auth/logout-all');
       await googleSignOut();
       await clear();
@@ -173,8 +175,12 @@ export const useAuth = create<AuthState>((set, get) => {
 
     signOut: async () => {
       if (IS_WEB) await disableWebPush();
+      else await unregisterPush();
       try {
-        await api.post('/api/v1/auth/logout');
+        // The refresh token goes too (the cookie on the web), so the server ends this sign-in
+        // even if the access token ran out while the app sat idle.
+        const refresh_token = IS_WEB ? null : await getToken(REFRESH_KEY);
+        await api.post('/api/v1/auth/logout', refresh_token ? { refresh_token } : {});
       } catch {
         // Still clear local state if the server is unreachable.
       }

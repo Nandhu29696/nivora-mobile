@@ -43,7 +43,9 @@ api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
     const config = error.config as (InternalAxiosRequestConfig & { _retried?: boolean }) | undefined;
-    const isAuthCall = config?.url?.includes('/auth/');
+    // Signing in and refreshing can't be fixed by a refresh; every other call (including
+    // /auth/email/* and /auth/logout-all) gets one retry with a fresh token.
+    const isAuthCall = /\/auth\/(refresh|login|register|google|dev-login|logout)$/.test(config?.url ?? '');
     if (error.response?.status === 401 && config && !config._retried && !isAuthCall && hooks) {
       config._retried = true;
       const token = await hooks.refresh();

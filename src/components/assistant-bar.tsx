@@ -10,8 +10,14 @@ const SUGGESTIONS = ['What’s my day like?', 'Will it rain today?', 'Any email 
 
 /** Ask the assistant: the website's chat panel, or the Assistant screen on phones. */
 export function askAssistant(question?: string) {
-  if (Platform.OS === 'web') useChatPanel.getState().ask(question);
-  else router.push(question ? { pathname: '/assistant', params: { q: question } } : '/assistant');
+  if (Platform.OS === 'web') {
+    useChatPanel.getState().ask(question);
+    return;
+  }
+  // In memory, not in the URL: a question in a link is only ever filled in, never sent, so a
+  // link someone else made can't speak (or act) for the user.
+  useChatPanel.setState({ pending: question?.trim() || null });
+  router.push('/assistant');
 }
 
 /**

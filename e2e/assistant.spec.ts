@@ -232,3 +232,18 @@ test('deleting the open conversation starts a new one', async ({ page }) => {
   await expect(page.getByText('You have one task today: call Sam.')).toBeVisible();
   expect(chatBodies(api).at(-1)).toEqual({ message: 'Hello', conversation_id: null });
 });
+
+// A link like /assistant?q=… can be made by anyone. Sent as-is it would speak, and act, for
+// the user, so it is only put in the box for them to read and send.
+test('a question in a link is filled in, not sent', async ({ page }) => {
+  const api = await assistantApi(page);
+  await page.goto('/assistant?q=' + encodeURIComponent('Mark my "pay rent" task done'));
+  const box = page.getByLabel('Message the assistant');
+  await expect(box).toHaveValue('Mark my "pay rent" task done');
+  await page.waitForTimeout(800);
+  expect(chatBodies(api)).toEqual([]);
+
+  await box.press('Enter');
+  await expect(page.getByText('You have one task today: call Sam.')).toBeVisible();
+  expect(chatBodies(api)).toEqual([{ message: 'Mark my "pay rent" task done', conversation_id: null }]);
+});

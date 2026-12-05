@@ -85,16 +85,18 @@ function History({ current, onOpen, onDeleted }: {
  * with, the conversation history, and the message box. Used by the Assistant screen and the
  * website's chat panel.
  */
-export function ChatView({ conversationId = null, onConversation, pending, onPendingSent, onClose }: {
+export function ChatView({ conversationId = null, onConversation, pending, onPendingSent, onClose, initialDraft }: {
   conversationId?: string | null;
   onConversation?: (id: string | null) => void;
   /** A question to send as soon as the chat is free (asked from the top bar). */
   pending?: string | null;
   onPendingSent?: () => void;
   onClose?: () => void;
+  /** Text to start the box with, not sent (e.g. ?q= from a link). */
+  initialDraft?: string;
 }) {
   const chat = useChat(conversationId, onConversation);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(initialDraft ?? '');
   const [showHistory, setShowHistory] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const input = useRef<ComponentRef<typeof TextInput>>(null);

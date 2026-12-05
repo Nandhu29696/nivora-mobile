@@ -19,6 +19,9 @@ Notifications.setNotificationHandler({
 
 export type PushStatus = { registered: boolean; reason?: string };
 
+/** The token this phone registered for the signed-in person, to take back at sign-out. */
+let registeredToken: string | null = null;
+
 /** Last registration result, shown on the Alerts screen. */
 export const usePushStatus = create<{ status: PushStatus | null }>(() => ({ status: null }));
 
@@ -47,8 +50,22 @@ export async function registerForPush(): Promise<PushStatus> {
 
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
     await api.post('/api/v1/devices', { expo_push_token: token, platform: Platform.OS });
+    registeredToken = token;
     return { registered: true };
   } catch (error) {
     return { registered: false, reason: error instanceof Error ? error.message : 'Push setup failed' };
+  }
+}
+
+/** Sign-out: stop this phone getting the signed-out person's alerts. Best effort, never throws;
+ * call it while still signed in (it needs the session). */
+export async function unregisterPush(): Promise<void> {
+  if (Platform.OS === 'web' || !registeredToken) return;
+  const token = registeredToken;
+  registeredToken = null;
+  try {
+    await api.delete('/api/v1/devices', { data: { expo_push_token: token, platform: Platform.OS } });
+  } catch {
+    // The server drops tokens Expo reports as dead; nothing more to do here.
   }
 }
