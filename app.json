@@ -48,6 +48,12 @@
       "@react-native-google-signin/google-signin",
       "expo-font",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Personal AI Agent uses your location once, when you ask, to set up weather for where you are. It is not tracked."
+        }
+      ],
+      [
         "expo-notifications",
         {
           "color": "#0E7A6C"

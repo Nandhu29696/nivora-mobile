@@ -84,3 +84,67 @@ test('no air or UV card when the forecast has neither', async ({ page }) => {
   await expect(page.getByText(/^UV \d+/)).toHaveCount(0);
   await expect(page.getByText('Heatwave: up to 34°C for 3 days')).toHaveCount(0);
 });
+
+// "Use my location": a first visit sets weather up from where the user is, only with their OK.
+
+const LOCATED = { name: 'Leeds, England, United Kingdom', latitude: 53.8008, longitude: -1.5491, timezone: 'Europe/London', country_code: null };
+
+/** A user with no places yet; saving one makes it show up like on the server. */
+async function emptyWeatherApi(page: Page): Promise<FakeApi> {
+  const places: (typeof PLACE)[] = [];
+  return fakeApi(page, {
+    'GET /api/v1/weather/places': () => places,
+    'GET /api/v1/weather/locate': () => LOCATED,
+    'POST /api/v1/weather/places': (body) => {
+      const saved = { ...PLACE, ...(body as object), is_primary: true, alerts_enabled: true };
+      places.push(saved);
+      return saved;
+    },
+    'GET /api/v1/weather/forecast': () => forecast(),
+    'GET /api/v1/weather/climate-watch': () => ({ enabled: true, last_sent_on: null }),
+  });
+}
+
+test('a first visit sets weather up from the user’s location once they allow it', async ({ page, context }) => {
+  await context.setGeolocation({ latitude: 53.80081234, longitude: -1.54912345 });
+  const api = await emptyWeatherApi(page);
+  await page.goto('/weather');
+  await expect(page.getByText('Weather for where you are')).toBeVisible();
+  // Nothing is read before the user asks.
+  expect(api.calls.some((c) => c.path.startsWith('/api/v1/weather/locate'))).toBe(false);
+
+  await context.grantPermissions(['geolocation']);
+  await page.getByRole('button', { name: 'Use my location' }).click();
+  await expect(page.getByRole('button', { name: 'Home · Leeds' })).toBeVisible();
+  await expect(page.getByText('31°').first()).toBeVisible();
+
+  const locate = api.calls.find((c) => c.path.startsWith('/api/v1/weather/locate'))!;
+  expect(locate.path).toContain('latitude=53.8008');
+  const saved = api.calls.find((c) => c.method === 'POST' && c.path === '/api/v1/weather/places')!;
+  expect(saved.body).toMatchObject({ label: 'Home', name: LOCATED.name, timezone: 'Europe/London' });
+  expect(api.unexpected).toEqual([]);
+});
+
+test('if location was already allowed, weather sets itself up', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 53.8, longitude: -1.55 });
+  const api = await emptyWeatherApi(page);
+  await page.goto('/weather');
+  await expect(page.getByRole('button', { name: 'Home · Leeds' })).toBeVisible();
+  expect(api.unexpected).toEqual([]);
+});
+
+test('if location is blocked, it says so and searching still works', async ({ page }) => {
+  // No permission granted: the browser refuses.
+  await page.addInitScript(() => {
+    navigator.geolocation.getCurrentPosition = (_ok, fail) =>
+      fail?.({ code: 1, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: 'denied' } as GeolocationPositionError);
+  });
+  await emptyWeatherApi(page);
+  await page.goto('/weather');
+  await page.getByRole('button', { name: 'Use my location' }).click();
+  await expect(page.getByText(/Location is blocked for this site/)).toBeVisible();
+  await page.getByRole('button', { name: 'Search for a town instead' }).click();
+  await expect(page.getByLabel('Search for a place')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Use my current location' })).toBeVisible();
+});

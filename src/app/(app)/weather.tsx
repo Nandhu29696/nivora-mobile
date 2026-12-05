@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
+import { currentPlace, LocationError, locationPermission, type LocationPermission } from '@/core/location';
 import { useResponsive } from '@/core/responsive';
 import {
   searchPlaces,
@@ -92,6 +93,83 @@ function ClimateWatchCard() {
   );
 }
 
+/** Finds the device's town (asking permission first) and saves it as a place. */
+function useAddMyLocation() {
+  const add = useAddPlace();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (label: string, onDone?: () => void) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const place = await currentPlace();
+      await add.mutateAsync({ ...place, label });
+      onDone?.();
+    } catch (e) {
+      setError(e instanceof LocationError ? e.message : errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { run, busy, error };
+}
+
+function MyLocationRow({ busy, onPress }: { busy: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Use my current location" disabled={busy} onPress={onPress} style={styles.result}>
+      {busy ? <ActivityIndicator size="small" color={BLUE} /> : <Ionicons name="locate" size={18} color={BLUE} />}
+      <Text style={[text.body, { flex: 1, color: BLUE, fontWeight: '600' }]}>{busy ? 'Finding your location…' : 'Use my current location'}</Text>
+    </Pressable>
+  );
+}
+
+/** First visit: set weather up from where the user is, with their permission, or search instead. */
+function SetUpFromLocation({ onSearch }: { onSearch: () => void }) {
+  const mine = useAddMyLocation();
+  const [permission, setPermission] = useState<LocationPermission | null>(null);
+  const tried = useRef(false);
+  useEffect(() => {
+    // Already allowed (e.g. earlier on this site or phone): set it up without another tap.
+    locationPermission().then((p) => {
+      setPermission(p);
+      if (p === 'granted' && !tried.current) {
+        tried.current = true;
+        mine.run('Home');
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const blocked = permission === 'denied' || permission === 'unavailable';
+  return (
+    <Card style={{ padding: 16, gap: 10 }}>
+      <Text style={text.strong}>Weather for where you are</Text>
+      <Text style={text.body}>
+        Personal AI Agent warns you about heavy rain, strong wind, snow, ice, heatwaves and unhealthy air there. The page background follows its sky too.
+      </Text>
+      <Text style={text.muted}>
+        Your location is read once, when you allow it, and only your town is saved. It isn’t tracked, and you can remove the place any time.
+      </Text>
+      {mine.busy ? (
+        <View style={[styles.result, { justifyContent: 'center' }]} accessibilityLiveRegion="polite">
+          <ActivityIndicator size="small" color={BLUE} />
+          <Text style={text.muted}>Finding your location…</Text>
+        </View>
+      ) : (
+        <View style={{ gap: 8, alignSelf: 'stretch' }}>
+          {!blocked && <Button label="Use my location" icon="locate" onPress={() => mine.run('Home')} />}
+          <Button label={blocked ? 'Search for your town' : 'Search for a town instead'} icon={blocked ? 'search' : undefined}
+            variant={blocked ? 'primary' : 'secondary'} onPress={onSearch} />
+        </View>
+      )}
+      {blocked && !mine.error && (
+        <Text style={text.muted}>
+          {permission === 'unavailable' ? 'This device can’t share its location.' : 'Location is turned off for this app. Allow it in your settings to use it, or search for your town.'}
+        </Text>
+      )}
+      {!!mine.error && <Text style={styles.error}>{mine.error}</Text>}
+    </Card>
+  );
+}
 
 function AddPlace({ onDone }: { onDone: () => void }) {
   const [query, setQuery] = useState('');
@@ -100,6 +178,7 @@ function AddPlace({ onDone }: { onDone: () => void }) {
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const add = useAddPlace();
+  const mine = useAddMyLocation();
 
   const search = async () => {
     if (query.trim().length < 2) return;
@@ -125,6 +204,8 @@ function AddPlace({ onDone }: { onDone: () => void }) {
           </Pressable>
         ))}
       </View>
+      <MyLocationRow busy={mine.busy} onPress={() => mine.run(label, onDone)} />
+      {!!mine.error && <Text style={styles.error}>{mine.error}</Text>}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <TextInput value={query} onChangeText={setQuery} onSubmitEditing={search} placeholder="Town or city"
           placeholderTextColor={colors.muted} returnKeyType="search" style={styles.input} accessibilityLabel="Search for a place" />
@@ -186,13 +267,7 @@ export default function Weather() {
       {places.isLoading ? (
         <ActivityIndicator color={BLUE} />
       ) : !list.length ? (
-        !adding && (
-          <Card style={{ padding: 16, gap: 10, alignItems: 'flex-start' }}>
-            <Text style={text.strong}>No places yet</Text>
-            <Text style={text.body}>Add your home or work and Personal AI Agent warns you about heavy rain, strong wind, snow, ice, heatwaves and unhealthy air there. The page background follows its sky too.</Text>
-            <View style={{ flexDirection: 'row', alignSelf: 'stretch' }}><Button label="Add a place" icon="add" onPress={() => setAdding(true)} /></View>
-          </Card>
-        )
+        !adding && <SetUpFromLocation onSearch={() => setAdding(true)} />
       ) : (
         <>
           <View style={[styles.weatherLayout, wide && styles.weatherLayoutWide]}>
