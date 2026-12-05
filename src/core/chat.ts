@@ -1,0 +1,260 @@
+/**
+ * The assistant chat: streaming answers from POST /api/v1/assistant/chat (Server-Sent Events),
+ * the saved conversations, and the state one chat view keeps.
+ *
+ * The stream is read with fetch (axios can't stream): expo/fetch on phones, the browser's on
+ * the web. Same auth as everything else: the access token, refreshed once on a 401.
+ */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { fetch as expoFetch } from 'expo/fetch';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
+import { create } from 'zustand';
+
+import { accessToken, api, errorMessage, IS_WEB, refreshAccessToken } from './api';
+import { API_BASE_URL } from './config';
+import { getPage } from './queries';
+
+export type ChatCard = { kind: string } & Record<string, unknown>;
+
+export type ChatEvent =
+  | { type: 'start'; conversation_id: string }
+  | { type: 'text'; delta: string }
+  | { type: 'tool'; id: string; name: string; status: 'running' | 'done' | 'error'; card?: ChatCard | null }
+  | { type: 'done'; message_id: string; conversation_id: string }
+  | { type: 'error'; message: string };
+
+export type ChatItem =
+  | { id: string; role: 'user'; text: string }
+  | { id: string; role: 'assistant'; text: string; streaming?: boolean; error?: boolean }
+  | { id: string; role: 'tool'; name: string; status: 'running' | 'done' | 'error'; card?: ChatCard | null };
+
+export type Conversation = { id: string; title: string; updated_at: string };
+type StoredMessage = { id: string; role: 'user' | 'assistant' | 'tool'; content: string; tool_name: string | null; card: ChatCard | null };
+
+export class ChatError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+const doFetch = (Platform.OS === 'web' ? globalThis.fetch.bind(globalThis) : expoFetch) as typeof globalThis.fetch;
+
+async function post(body: object, signal: AbortSignal, token: string | null) {
+  return doFetch(`${API_BASE_URL}/api/v1/assistant/chat`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(IS_WEB ? { 'X-Client': 'web' } : {}),
+    },
+    body: JSON.stringify(body),
+    signal,
+    ...(IS_WEB ? { credentials: 'include' as const } : {}),
+  });
+}
+
+/** Send one message and call onEvent for each event as it arrives. Throws ChatError. */
+export async function streamChat(message: string, conversationId: string | null,
+  onEvent: (e: ChatEvent) => void, signal: AbortSignal): Promise<void> {
+  const body = { message, conversation_id: conversationId };
+  let res = await post(body, signal, accessToken());
+  if (res.status === 401) res = await post(body, signal, await refreshAccessToken());
+  if (!res.ok || !res.body) {
+    let detail = `Request failed (${res.status}).`;
+    try {
+      const data = (await res.json()) as { detail?: unknown };
+      if (typeof data.detail === 'string') detail = data.detail;
+    } catch {
+      // not JSON: keep the generic message
+    }
+    throw new ChatError(detail, res.status);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    // Events are separated by a blank line; keep any unfinished one for the next chunk.
+    const blocks = buffer.split(/\r?\n\r?\n/);
+    buffer = blocks.pop() ?? '';
+    for (const block of blocks) {
+      for (const line of block.split(/\r?\n/)) {
+        if (line.startsWith('data:')) onEvent(JSON.parse(line.slice(5)) as ChatEvent);
+      }
+    }
+  }
+}
+
+// --- Saved conversations ---------------------------------------------------------------
+
+export const useConversations = (limit = 30) =>
+  useQuery({ queryKey: ['conversations', limit], queryFn: () => getPage<Conversation>(`/api/v1/assistant/conversations?limit=${limit}`) });
+
+export function useDeleteConversation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/api/v1/assistant/conversations/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['conversations'] }),
+  });
+}
+
+function fromStored(m: StoredMessage): ChatItem {
+  if (m.role === 'tool') return { id: m.id, role: 'tool', name: m.tool_name ?? '', status: 'done', card: m.card };
+  return { id: m.id, role: m.role, text: m.content };
+}
+
+// Without an AI model the server answers 503; the old quick look (no model needed) stands in.
+type AskResponse = { results: { agent: string; summary: string }[] };
+async function quickLook(question: string): Promise<string> {
+  const { data } = await api.post<AskResponse>('/api/v1/agents/ask', { text: question });
+  const lines = data.results.filter((r) => r.summary).map((r) => `- ${r.agent[0].toUpperCase()}${r.agent.slice(1)}: ${r.summary}`);
+  return lines.length
+    ? `The assistant isn't fully set up yet, so here's a quick look:\n${lines.join('\n')}`
+    : "The assistant isn't set up yet (it needs an AI model). Try asking about tasks, weather, email, news, travel or health for a quick look.";
+}
+
+let nextId = 0;
+const localId = () => `local-${++nextId}`;
+
+/** One chat: its messages, sending (streamed), stopping, opening a saved one, starting over. */
+export function useChat(initialId: string | null = null, onConversation?: (id: string | null) => void) {
+  const [conversationId, setConversationId] = useState<string | null>(initialId);
+  const [items, setItems] = useState<ChatItem[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(!!initialId);
+  const abort = useRef<AbortController | null>(null);
+  const qc = useQueryClient();
+
+  const setConversation = useCallback((id: string | null) => {
+    setConversationId(id);
+    onConversation?.(id);
+  }, [onConversation]);
+
+  // Fetches first and only then sets state, so it can also run from the mount effect below.
+  const load = useCallback(async (id: string) => {
+    try {
+      const { data } = await api.get<{ messages: StoredMessage[] }>(`/api/v1/assistant/conversations/${id}`);
+      setItems(data.messages.map(fromStored));
+    } catch (e) {
+      setItems([{ id: localId(), role: 'assistant', text: errorMessage(e), error: true }]);
+      setConversation(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [setConversation]);
+
+  const open = useCallback(async (id: string) => {
+    abort.current?.abort();
+    setLoading(true);
+    setConversation(id);
+    await load(id);
+  }, [load, setConversation]);
+
+  // A conversation chosen elsewhere (the panel remembers its last one): load it once.
+  useEffect(() => {
+    if (initialId) {
+      api.get<{ messages: StoredMessage[] }>(`/api/v1/assistant/conversations/${initialId}`)
+        .then(({ data }) => setItems(data.messages.map(fromStored)))
+        .catch(() => setConversation(null))  // gone (deleted, or pruned): start a new one
+        .finally(() => setLoading(false));
+    }
+    return () => abort.current?.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on mount
+  }, []);
+
+  const startOver = useCallback(() => {
+    abort.current?.abort();
+    setItems([]);
+    setConversation(null);
+  }, [setConversation]);
+
+  const stop = useCallback(() => abort.current?.abort(), []);
+
+  const send = useCallback(async (raw: string) => {
+    const message = raw.trim();
+    if (!message || busy) return;
+    const answerId = localId();
+    setItems((prev) => [...prev, { id: localId(), role: 'user', text: message },
+      { id: answerId, role: 'assistant', text: '', streaming: true }]);
+    setBusy(true);
+    const ctrl = new AbortController();
+    abort.current = ctrl;
+
+    const update = (fn: (prev: ChatItem[]) => ChatItem[]) => setItems(fn);
+    const answer = (patch: Partial<Extract<ChatItem, { role: 'assistant' }>>) =>
+      update((prev) => prev.map((i) => (i.id === answerId && i.role === 'assistant' ? { ...i, ...patch } : i)));
+
+    try {
+      await streamChat(message, conversationId, (e) => {
+        if (e.type === 'start') setConversation(e.conversation_id);
+        else if (e.type === 'text') {
+          update((prev) => prev.map((i) => (i.id === answerId && i.role === 'assistant' ? { ...i, text: i.text + e.delta } : i)));
+        } else if (e.type === 'tool') {
+          update((prev) => {
+            const exists = prev.some((i) => i.id === e.id);
+            const tool: ChatItem = { id: e.id, role: 'tool', name: e.name, status: e.status, card: e.card };
+            if (exists) return prev.map((i) => (i.id === e.id ? tool : i));
+            // Tool steps show above the answer they lead to.
+            const at = prev.findIndex((i) => i.id === answerId);
+            return [...prev.slice(0, at), tool, ...prev.slice(at)];
+          });
+        } else if (e.type === 'error') answer({ text: e.message, error: true });
+      }, ctrl.signal);
+    } catch (e) {
+      if (ctrl.signal.aborted) {
+        answer({});
+      } else if (e instanceof ChatError && e.status === 503) {
+        try {
+          answer({ text: await quickLook(message) });
+        } catch (inner) {
+          answer({ text: errorMessage(inner), error: true });
+        }
+      } else {
+        answer({ text: e instanceof ChatError ? e.message : `Can't reach the Personal AI Agent server at ${API_BASE_URL}.`, error: true });
+      }
+    } finally {
+      // Whatever happened, the answer stops "typing"; an empty stopped answer disappears.
+      update((prev) => prev
+        .filter((i) => !(i.id === answerId && i.role === 'assistant' && !i.text && ctrl.signal.aborted))
+        .map((i) => (i.id === answerId && i.role === 'assistant' ? { ...i, streaming: false } : i))
+        .filter((i) => !(i.role === 'tool' && i.status === 'running' && ctrl.signal.aborted)));
+      setBusy(false);
+      abort.current = null;
+      void qc.invalidateQueries({ queryKey: ['conversations'] });
+    }
+  }, [busy, conversationId, qc, setConversation]);
+
+  return { conversationId, items, busy, loading, send, stop, open, startOver };
+}
+
+// --- The website's chat panel ------------------------------------------------------------
+
+type PanelState = {
+  open: boolean;
+  /** The conversation the panel shows, kept while it is closed. */
+  conversationId: string | null;
+  /** A question asked from the top bar, sent when the panel shows it. */
+  pending: string | null;
+  ask: (question?: string) => void;
+  close: () => void;
+  setConversation: (id: string | null) => void;
+  takePending: () => string | null;
+};
+
+export const useChatPanel = create<PanelState>((set, get) => ({
+  open: false,
+  conversationId: null,
+  pending: null,
+  ask: (question) => set({ open: true, pending: question?.trim() || null }),
+  close: () => set({ open: false }),
+  setConversation: (conversationId) => set({ conversationId }),
+  takePending: () => {
+    const q = get().pending;
+    if (q) set({ pending: null });
+    return q;
+  },
+}));

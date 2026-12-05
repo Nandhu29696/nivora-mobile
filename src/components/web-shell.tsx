@@ -5,6 +5,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AssistantBar } from '@/components/assistant-bar';
 import { Backdrop } from '@/components/backdrop';
+import { AssistantLauncher } from '@/components/chat/assistant-launcher';
+import { ChatPanel } from '@/components/chat/chat-panel';
 import { ProfileButton } from '@/components/profile-menu';
 import { useAuth } from '@/core/auth-store';
 import { isAdmin } from '@/core/queries';
@@ -111,6 +113,8 @@ export function WebShell({ children }: { children: ReactNode }) {
         <Backdrop />
         <TopBar />
         <View style={{ flex: 1 }}>{children}</View>
+        <AssistantLauncher />
+        <ChatPanel />
       </View>
     </TopNavContext.Provider>
   );

@@ -1,9 +1,11 @@
 import { Redirect, Stack } from 'expo-router';
 import { useEffect } from 'react';
+import { View } from 'react-native';
 
 import { api } from '@/core/api';
 import { useAuth } from '@/core/auth-store';
 import { WebShell } from '@/components/web-shell';
+import { AssistantLauncher } from '@/components/chat/assistant-launcher';
 import { registerForPush, usePushStatus } from '@/core/push';
 import { useResponsive } from '@/core/responsive';
 import { resumeWebPush } from '@/core/web-push';
@@ -29,5 +31,12 @@ export default function SignedInLayout() {
   if (status === 'signedOut') return <Redirect href="/login" />;
   const stack = <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.pageBase } }} />;
   // The web is a website at every width: its top bar sits above every signed-in page.
-  return web ? <WebShell>{stack}</WebShell> : stack;
+  if (web) return <WebShell>{stack}</WebShell>;
+  // Phones: the assistant button floats over every screen.
+  return (
+    <View style={{ flex: 1 }}>
+      {stack}
+      <AssistantLauncher />
+    </View>
+  );
 }

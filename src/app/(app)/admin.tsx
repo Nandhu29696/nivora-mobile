@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, 
 
 import { ActivitySection } from '@/components/admin/activity';
 import { AgentsSection } from '@/components/admin/agents';
+import { AssistantSection } from '@/components/admin/assistant';
 import { HealthSection } from '@/components/admin/health';
 import { OverviewSection, type Section } from '@/components/admin/overview';
 import { Box } from '@/components/admin/shared';
@@ -24,6 +25,7 @@ import { colors, radius, shadow, type IconName } from '@/core/theme';
 const SECTIONS: { key: Section; label: string; short: string; icon: IconName }[] = [
   { key: 'overview', label: 'Overview', short: 'Overview', icon: 'grid-outline' },
   { key: 'agents', label: 'Agents and usage', short: 'Agents', icon: 'hardware-chip-outline' },
+  { key: 'assistant', label: 'Assistant usage', short: 'Assistant', icon: 'sparkles-outline' },
   { key: 'users', label: 'Users', short: 'Users', icon: 'people-outline' },
   { key: 'roles', label: 'Roles', short: 'Roles', icon: 'shield-checkmark-outline' },
   { key: 'activity', label: 'Activity log', short: 'Activity', icon: 'list-outline' },
@@ -235,6 +237,7 @@ export default function AdminArea() {
   const label = SECTIONS.find((s) => s.key === section)?.label ?? 'Overview';
   const body = section === 'overview' ? <OverviewSection go={change} />
     : section === 'agents' ? <AgentsSection />
+    : section === 'assistant' ? <AssistantSection />
     : section === 'users' ? <UsersSection filter={userFilter} setFilter={setUserFilter} />
       : section === 'roles' ? <RolesSection openUsers={(r) => { setUserFilter(r); change('users'); }} />
         : section === 'activity' ? <ActivitySection />

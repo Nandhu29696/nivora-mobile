@@ -27,6 +27,11 @@ export function setTokenHooks(next: TokenHooks) {
   hooks = next;
 }
 
+/** For requests made without axios (the assistant's stream): the current access token. */
+export const accessToken = () => hooks?.getAccessToken() ?? null;
+/** A fresh access token after a 401, or null when signed out. */
+export const refreshAccessToken = () => hooks?.refresh() ?? Promise.resolve(null);
+
 api.interceptors.request.use((config) => {
   const token = hooks?.getAccessToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;

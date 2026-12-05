@@ -931,7 +931,7 @@ export const useAdminAudit = (q: string, limit = 50) =>
   });
 
 /** One page of a list paged on the server; the total comes in the X-Total-Count header. */
-async function getPage<T>(path: string): Promise<{ items: T[]; total: number }> {
+export async function getPage<T>(path: string): Promise<{ items: T[]; total: number }> {
   const res = await api.get<T[]>(path);
   const total = Number(res.headers['x-total-count']);
   return { items: res.data, total: Number.isFinite(total) ? total : res.data.length };
@@ -1031,6 +1031,23 @@ export type AdminUsage = {
   days: number; since: string; totals: UsageTokens; api_calls: number; api_errors: number;
   daily: UsageDay[]; agents: UsageAgent[]; services: UsageServiceInfo[]; models: UsageModel[];
 };
+
+export type AssistantUsage = {
+  days: number; model: string | null; messages: number; replies: number; model_calls: number; errors: number;
+  conversations: number; active_users: number; prompt_tokens: number; completion_tokens: number;
+  tokens_per_message: number; avg_call_ms: number | null; cost_usd: number | null;
+  by_day: { day: string; messages: number; prompt_tokens: number; completion_tokens: number }[];
+  top_users: { user_id: string; name: string | null; email: string; messages: number; prompt_tokens: number; completion_tokens: number }[];
+  recent: { at: string; user: string; conversation_id: string; step: 'lookup' | 'reply'; tools: string[]; model: string | null;
+    prompt_tokens: number; completion_tokens: number; latency_ms: number }[];
+};
+
+export const useAssistantUsage = (days: number) =>
+  useQuery({
+    queryKey: ['admin', 'usage', 'assistant', days],
+    queryFn: () => get<AssistantUsage>(`/api/v1/admin/usage/assistant?days=${days}`),
+    refetchInterval: 60_000,
+  });
 
 export const useAdminUsage = (days: number) =>
   useQuery({
