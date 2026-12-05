@@ -69,7 +69,8 @@ test('climate news alerts can be turned off, and stay off after a reload', async
 
   await page.getByRole('switch', { name: 'Climate news alerts' }).click();
   await expect(page.getByRole('switch', { name: 'Climate news alerts' })).toBeChecked();
-  expect(api.calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([{ enabled: false }, { enabled: true }]);
+  // The switch flips at once; the request follows, so wait for it.
+  await expect.poll(() => api.calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([{ enabled: false }, { enabled: true }]);
   expect(api.unexpected).toEqual([]);
 });
 

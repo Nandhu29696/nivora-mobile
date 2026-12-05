@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ActivitySection } from '@/components/admin/activity';
 import { AgentsSection } from '@/components/admin/agents';
@@ -21,6 +21,7 @@ import {
 } from '@/core/queries';
 import { useResponsive } from '@/core/responsive';
 import { colors, radius, shadow, type IconName } from '@/core/theme';
+import { confirmAction } from '@/core/confirm';
 
 const SECTIONS: { key: Section; label: string; short: string; icon: IconName }[] = [
   { key: 'overview', label: 'Overview', short: 'Overview', icon: 'grid-outline' },
@@ -37,13 +38,7 @@ const FILTERS: { key: string | null; label: string }[] = [
   { key: null, label: 'All' }, { key: 'admin', label: 'Admins' }, { key: 'user', label: 'Members' },
 ];
 
-function confirm(title: string, message: string, onYes: () => void) {
-  if (Platform.OS === 'web') {
-    if (globalThis.confirm?.(`${title}\n\n${message}`)) onYes();
-    return;
-  }
-  Alert.alert(title, message, [{ text: 'Cancel', style: 'cancel' }, { text: 'Yes', style: 'destructive', onPress: onYes }]);
-}
+const confirm = (title: string, message: string, onYes: () => void) => confirmAction(title, message, 'Yes', onYes);
 
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Never';

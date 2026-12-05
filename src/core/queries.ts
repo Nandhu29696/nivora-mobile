@@ -379,6 +379,16 @@ export async function searchPlaces(q: string): Promise<PlaceSearchResult[]> {
   return get<PlaceSearchResult[]>(`/api/v1/weather/search?q=${encodeURIComponent(q)}`);
 }
 
+/** Places matching what's typed so far. Pass an already-debounced query (2+ letters to search). */
+export const usePlaceSearch = (q: string, enabled = true) =>
+  useQuery({
+    queryKey: ['place-search', q],
+    queryFn: () => searchPlaces(q),
+    enabled: enabled && q.length >= 2,
+    staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
+  });
+
 function useInvalidateWeather() {
   const qc = useQueryClient();
   return () => Promise.all([qc.invalidateQueries({ queryKey: ['places'] }), qc.invalidateQueries({ queryKey: ['forecast'] })]);
@@ -1073,5 +1083,43 @@ export function useSetModelPrice() {
     mutationFn: (body: { model: string; input_per_million: number; output_per_million: number }) =>
       api.put('/api/v1/admin/usage/prices', body).then((r) => r.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'usage'] }),
+  });
+}
+
+// ---------- confirming the email address ----------
+
+/** Seconds to wait before another code can be sent, from a 429's Retry-After. */
+export function retryAfter(error: unknown): number {
+  const response = (error as { response?: { status?: number; headers?: Record<string, string> } })?.response;
+  if (response?.status !== 429) return 0;
+  const seconds = Number(response.headers?.['retry-after']);
+  return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 60;
+}
+
+export function useSendEmailCode() {
+  const setUser = useAuth((st) => st.setUser);
+  return useMutation({
+    mutationFn: async () =>
+      (await api.post<{ status: 'sent' | 'already'; retry_after: number }>('/api/v1/auth/email/code')).data,
+    // The screen shows its own errors, and a 429 is the countdown rather than an error.
+    meta: { silent: true },
+    onSuccess: (data) => {
+      // Confirmed on another device already: catch up here.
+      const user = useAuth.getState().user;
+      if (data.status === 'already' && user && !user.email_verified) setUser({ ...user, email_verified: true });
+    },
+  });
+}
+
+export function useVerifyEmail() {
+  const setUser = useAuth((st) => st.setUser);
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (code: string) => (await api.post<User>('/api/v1/auth/email/verify', { code })).data,
+    meta: { silent: true },  // shown under the code box
+    onSuccess: (user) => {
+      setUser(user);
+      qc.invalidateQueries({ queryKey: ['account'] });
+    },
   });
 }

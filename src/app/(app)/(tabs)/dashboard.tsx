@@ -9,6 +9,7 @@ import { AssistantBar } from '@/components/assistant-bar';
 import { ProfileButton } from '@/components/profile-menu';
 import { StatTile } from '@/components/stat-tile';
 import { Button, Card, Chip, IconButton, Panel, Row, Screen, SectionTitle, go, text } from '@/components/ui';
+import { VerifyEmailBanner } from '@/components/verify-banner';
 import { useInTopNav } from '@/components/web-shell';
 import { errorMessage } from '@/core/api';
 import { useAuth } from '@/core/auth-store';
@@ -342,6 +343,8 @@ export default function Dashboard() {
           <ProfileButton size={48} />
         </View>
       )}
+
+      <VerifyEmailBanner />
 
       <View style={[styles.hello, wide && { marginTop: 8, marginBottom: 8 }]}>
         <Text style={styles.date}>{date}</Text>

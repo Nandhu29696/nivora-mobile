@@ -21,7 +21,7 @@ export type FakeApi = {
 
 /** A handler's answer that isn't plain JSON with status 200. */
 const RAW = Symbol('raw');
-type Raw = { [RAW]: { status: number; body: string; contentType: string } };
+type Raw = { [RAW]: { status: number; body: string; contentType: string; headers?: Record<string, string> } };
 
 /** A streamed (Server-Sent Events) answer, like the assistant's chat. */
 export const sse = (events: object[]): Raw => ({
@@ -31,8 +31,8 @@ export const sse = (events: object[]): Raw => ({
 });
 
 /** An error answer, e.g. failWith(503, 'No model'). */
-export const failWith = (status: number, detail: string): Raw => ({
-  [RAW]: { status, contentType: 'application/json', body: JSON.stringify({ detail }) },
+export const failWith = (status: number, detail: string, headers?: Record<string, string>): Raw => ({
+  [RAW]: { status, contentType: 'application/json', body: JSON.stringify({ detail }), headers },
 });
 
 export const USER = {
@@ -65,7 +65,7 @@ export async function fakeApi(page: Page, routes: Record<string, Handler>): Prom
       'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Headers': '*',
       'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE',
-      'Access-Control-Expose-Headers': 'X-Total-Count',
+      'Access-Control-Expose-Headers': 'X-Total-Count, Retry-After',
     };
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const url = new URL(req.url());
@@ -85,7 +85,7 @@ export async function fakeApi(page: Page, routes: Record<string, Handler>): Prom
     const out = await handler(body, req);
     if (out && typeof out === 'object' && RAW in out) {
       const raw = (out as Raw)[RAW];
-      return route.fulfill({ status: raw.status, headers: cors, contentType: raw.contentType, body: raw.body });
+      return route.fulfill({ status: raw.status, headers: { ...cors, ...raw.headers }, contentType: raw.contentType, body: raw.body });
     }
     return route.fulfill({ status: 200, headers: cors, json: out ?? null });
   });

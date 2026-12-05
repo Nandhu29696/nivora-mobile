@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { PagedList } from '@/components/pager';
 import { Button, Card, Pill, Row, Screen, SectionTitle, text } from '@/components/ui';
@@ -25,6 +25,7 @@ import {
 import { useResponsive } from '@/core/responsive';
 import { toast } from '@/core/toast';
 import { AGENTS, colors, radius } from '@/core/theme';
+import { confirmAction } from '@/core/confirm';
 
 const ROSE = AGENTS.health.color;
 const ROSE_SOFT = AGENTS.health.soft;
@@ -32,13 +33,7 @@ const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-function confirm(title: string, message: string, onYes: () => void) {
-  if (Platform.OS === 'web') {
-    if (globalThis.confirm?.(`${title}\n\n${message}`)) onYes();
-    return;
-  }
-  Alert.alert(title, message, [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: onYes }]);
-}
+const confirm = (title: string, message: string, onYes: () => void) => confirmAction(title, message, 'Remove', onYes);
 
 function schedule(m: Medication): string {
   const days = m.weekdays.length === 7 ? 'Every day'

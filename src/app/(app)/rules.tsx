@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { PagedList } from '@/components/pager';
 import { TextField } from '@/components/fields';
@@ -9,6 +9,7 @@ import { errorMessage } from '@/core/api';
 import { useCreateRule, useDeleteRule, useParseRule, useRules, useUpdateRule, type Rule, type RuleKind } from '@/core/queries';
 import { useResponsive } from '@/core/responsive';
 import { AGENTS, colors } from '@/core/theme';
+import { confirmAction } from '@/core/confirm';
 
 const EXAMPLES = [
   'Every Friday at 17:00 remind me to plan the weekend',
@@ -23,10 +24,7 @@ function RuleRow({ rule, last }: { rule: Rule; last: boolean }) {
   const remove = useDeleteRule();
   const agent = AGENTS[KIND_AGENT[rule.kind]];
   const confirmDelete = () =>
-    Alert.alert('Delete this rule?', rule.summary, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => remove.mutate(rule.id) },
-    ]);
+    confirmAction('Delete this rule?', rule.summary, 'Delete', () => remove.mutate(rule.id));
   return (
     <Row last={last}>
       <Ionicons name={agent.icon} size={20} color={rule.enabled ? agent.color : colors.muted} />

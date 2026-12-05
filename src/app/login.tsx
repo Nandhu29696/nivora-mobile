@@ -24,7 +24,7 @@ type Mode = 'signin' | 'register';
 
 export default function Login() {
   const { wide } = useResponsive();
-  const { status, busy, error, signInWithGoogle, signInWithPassword, register, devLogin, clearError } = useAuth();
+  const { status, user, busy, error, signInWithGoogle, signInWithPassword, register, devLogin, clearError } = useAuth();
   const params = useLocalSearchParams<{ mode?: string }>();
   const [mode, setMode] = useState<Mode>(params.mode === 'register' ? 'register' : 'signin');
   const [name, setName] = useState('');
@@ -33,7 +33,10 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const googleReady = isGoogleSignInAvailable();
 
-  if (status === 'signedIn') return <Redirect href="/today" />;
+  // A new password account goes on to confirm its email (it can skip that with "Later").
+  if (status === 'signedIn') {
+    return <Redirect href={mode === 'register' && user && !user.email_verified ? '/verify-email?fresh=1' : '/today'} />;
+  }
 
   const switchMode = (next: Mode) => {
     setMode(next);

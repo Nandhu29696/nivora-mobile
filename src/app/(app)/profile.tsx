@@ -62,8 +62,9 @@ export default function Profile() {
           <Ionicons name="mail-outline" size={20} color={colors.fg} />
           <View style={{ flex: 1 }}>
             <Text style={text.strong}>Email</Text>
-            <Text style={text.muted}>{user?.email}{user?.email_verified ? ' · verified' : ''}</Text>
+            <Text style={text.muted}>{user?.email}{user?.email_verified ? ' · confirmed' : ' · not confirmed yet'}</Text>
           </View>
+          {!user?.email_verified && <Button label="Confirm" variant="secondary" onPress={go('/verify-email')} />}
         </Row>
         <Row>
           <Ionicons name="key-outline" size={20} color={colors.fg} />

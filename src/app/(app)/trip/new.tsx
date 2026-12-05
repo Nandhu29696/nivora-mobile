@@ -1,27 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
 
-import { Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
+import { DateField } from '@/components/trip/date-field';
+import { STYLES, addDays, fromIso, interestIcon, iso, nightsLabel, travellersLabel } from '@/components/trip/meta';
+import { Button, Card, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
-import { searchPlaces, useCreateTrip, useTravelInterests, type BudgetStyle, type PlaceSearchResult } from '@/core/queries';
-import { AGENTS, colors } from '@/core/theme';
+import { formatTripDates, useCreateTrip, usePlaceSearch, useTravelInterests, type BudgetStyle, type PlaceSearchResult } from '@/core/queries';
+import { useResponsive } from '@/core/responsive';
+import { AGENTS, colors, radius, type IconName } from '@/core/theme';
 
 const GREEN = AGENTS.travel.color;
-const STYLES: { key: BudgetStyle; label: string }[] = [
-  { key: 'budget', label: 'Budget' }, { key: 'mid', label: 'Mid-range' }, { key: 'comfort', label: 'Comfort' },
-];
-
-/** Local calendar date as YYYY-MM-DD. */
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
-const parse = (s: string) => {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.trim());
-  if (!m) return null;
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  return iso(d) === s.trim() ? d : null;
-};
+const GREEN_SOFT = AGENTS.travel.soft;
+// The web keeps the summary in view while the form scrolls.
+const STICKY = { position: 'sticky', top: 16 } as unknown as ViewStyle;
 
 function quickStarts(): { label: string; date: Date }[] {
   const today = new Date();
@@ -33,19 +26,25 @@ function quickStarts(): { label: string; date: Date }[] {
   ];
 }
 
-function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+function Chip({ label, icon, active, onPress }: { label: string; icon?: IconName; active: boolean; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress}
       style={[styles.chip, active && { backgroundColor: GREEN, borderColor: GREEN }]}>
+      {icon && <Ionicons name={icon} size={15} color={active ? '#fff' : GREEN} />}
       <Text style={[styles.chipText, active && { color: '#fff' }]}>{label}</Text>
     </Pressable>
   );
 }
 
-function Stepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
+function Stepper({ label, value, min, max, shown, onChange }: {
+  label: string; value: number; min: number; max: number; shown: string; onChange: (v: number) => void;
+}) {
   return (
     <View style={styles.between}>
-      <Text style={text.strong}>{label}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={text.strong}>{label}</Text>
+        <Text style={text.muted}>{shown}</Text>
+      </View>
       <View style={styles.stepper}>
         <Pressable accessibilityRole="button" accessibilityLabel={`Fewer ${label.toLowerCase()}`} disabled={value <= min}
           onPress={() => onChange(value - 1)} style={[styles.stepBtn, value <= min && { opacity: 0.4 }]}>
@@ -61,18 +60,86 @@ function Stepper({ label, value, min, max, onChange }: { label: string; value: n
   );
 }
 
+function Destination({ place, onPick }: { place: PlaceSearchResult | null; onPick: (p: PlaceSearchResult | null) => void }) {
+  const [query, setQuery] = useState('');
+  const [debounced, setDebounced] = useState('');
+  // Search as you type, once typing pauses, so each keystroke isn't a request.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(query.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const search = usePlaceSearch(debounced, !place);
+  const settled = debounced === query.trim();
+
+  if (place) {
+    return (
+      <Card style={styles.picked}>
+        <View style={styles.pin}><Ionicons name="location" size={20} color={GREEN} /></View>
+        <Text style={[text.strong, { flex: 1 }]}>{place.name}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Change destination" onPress={() => onPick(null)} hitSlop={8}>
+          <Text style={styles.link}>Change</Text>
+        </Pressable>
+      </Card>
+    );
+  }
+  const results = debounced.length >= 2 ? search.data ?? [] : [];
+  return (
+    <Card style={{ padding: 14, gap: 8 }}>
+      <View>
+        <Ionicons name="search" size={18} color={colors.muted} style={styles.searchIcon} />
+        <TextInput value={query} onChangeText={setQuery} returnKeyType="search" autoCorrect={false}
+          placeholder="Search a city or region" placeholderTextColor={colors.muted}
+          style={[styles.input, { paddingLeft: 40 }]} accessibilityLabel="Destination" />
+        {search.isFetching && <ActivityIndicator color={GREEN} style={styles.searchSpinner} />}
+      </View>
+      {search.isError && <Text style={styles.error}>{errorMessage(search.error)}</Text>}
+      {results.map((r) => (
+        <Pressable key={`${r.name}|${r.latitude},${r.longitude}`} accessibilityRole="button" accessibilityLabel={`Choose ${r.name}`}
+          onPress={() => onPick(r)}
+          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.result, hovered && { backgroundColor: GREEN_SOFT }]}>
+          <Ionicons name="location-outline" size={18} color={GREEN} />
+          <Text style={[text.body, { flex: 1 }]}>{r.name}</Text>
+        </Pressable>
+      ))}
+      {settled && debounced.length >= 2 && search.isSuccess && results.length === 0 && (
+        <Text style={text.muted}>No places match “{debounced}”. Try the nearest city.</Text>
+      )}
+    </Card>
+  );
+}
+
+const STEPS = ['Checking the forecast', 'Drafting your days', 'Estimating the budget'];
+
+/** Planning takes a few seconds (the model writes the days), so show it's working. */
+function Planning() {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 2000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <View style={{ gap: 8 }} accessibilityLiveRegion="polite" accessibilityLabel="Planning your trip">
+      {STEPS.map((label, i) => (
+        <View key={label} style={styles.stepRow}>
+          {i < step ? <Ionicons name="checkmark-circle" size={18} color={GREEN} />
+            : i === step ? <ActivityIndicator size="small" color={GREEN} />
+              : <Ionicons name="ellipse-outline" size={18} color={colors.line} />}
+          <Text style={[text.body, i > step && { color: colors.muted }]}>{label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export default function NewTrip() {
+  const { wide } = useResponsive();
   const params = useLocalSearchParams<{ name?: string; lat?: string; lon?: string; tz?: string; cc?: string }>();
   const [place, setPlace] = useState<PlaceSearchResult | null>(
     params.name && params.lat && params.lon
       ? { name: params.name, latitude: Number(params.lat), longitude: Number(params.lon), timezone: params.tz ?? 'UTC', country_code: params.cc ?? null }
       : null,
   );
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<PlaceSearchResult[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
-
+  const today = iso(new Date());
   const [start, setStart] = useState(iso(addDays(new Date(), 14)));
   const [nights, setNights] = useState(3);
   const [travellers, setTravellers] = useState(2);
@@ -82,101 +149,68 @@ export default function NewTrip() {
 
   const allInterests = useTravelInterests();
   const create = useCreateTrip();
-  const startDate = parse(start);
-  const tooEarly = startDate !== null && startDate < addDays(new Date(), -1);
+  const startDate = fromIso(start);
+  const tooEarly = startDate !== null && start < today;
+  const end = startDate ? iso(addDays(startDate, nights)) : null;
   const canCreate = !!place && !!startDate && !tooEarly && !create.isPending;
 
-  const search = async () => {
-    if (query.trim().length < 2) return;
-    setSearching(true);
-    setSearchError(null);
-    try {
-      setResults(await searchPlaces(query.trim()));
-    } catch (e) {
-      setSearchError(errorMessage(e));
-    } finally {
-      setSearching(false);
-    }
-  };
-
   const submit = () => {
-    if (!place || !startDate) return;
+    if (!place || !startDate || !end || create.isPending) return;
     create.mutate(
       {
         destination: place.name, country_code: place.country_code ?? null, latitude: place.latitude,
-        longitude: place.longitude, timezone: place.timezone, start_date: iso(startDate),
-        end_date: iso(addDays(startDate, nights)), travellers, budget_style: style, interests, notes: notes.trim(),
+        longitude: place.longitude, timezone: place.timezone, start_date: start,
+        end_date: end, travellers, budget_style: style, interests, notes: notes.trim(),
       },
       { onSuccess: (trip) => router.replace(`/trip/${trip.id}`) },
     );
   };
 
-  return (
-    <Screen width="form" title="Plan a trip" back>
+  const form = (
+    <View style={{ gap: 14 }}>
       <SectionTitle>Where to?</SectionTitle>
-      {place ? (
-        <Card>
-          <Row last>
-            <Ionicons name="location-outline" size={20} color={GREEN} />
-            <Text style={[text.strong, { flex: 1 }]}>{place.name}</Text>
-            <Pressable accessibilityRole="button" onPress={() => setPlace(null)} hitSlop={8}>
-              <Text style={styles.link}>Change</Text>
-            </Pressable>
-          </Row>
-        </Card>
-      ) : (
-        <Card style={{ padding: 14, gap: 10 }}>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TextInput value={query} onChangeText={setQuery} onSubmitEditing={search} returnKeyType="search"
-              placeholder="City or region" placeholderTextColor={colors.muted} style={[styles.input, { flex: 1 }]}
-              accessibilityLabel="Destination" autoCorrect={false} />
-            <View style={{ width: 96 }}>
-              <Button label="Search" color={GREEN} disabled={searching || query.trim().length < 2} onPress={search} />
-            </View>
-          </View>
-          {searching && <ActivityIndicator color={GREEN} />}
-          {searchError && <Text style={styles.error}>{searchError}</Text>}
-          {results.map((r) => (
-            <Pressable key={`${r.latitude},${r.longitude}`} accessibilityRole="button" onPress={() => { setPlace(r); setResults([]); }}
-              style={styles.result}>
-              <Ionicons name="location-outline" size={18} color={colors.muted} />
-              <Text style={[text.body, { flex: 1 }]}>{r.name}</Text>
-            </Pressable>
-          ))}
-        </Card>
-      )}
+      <Destination place={place} onPick={setPlace} />
 
       <SectionTitle>When</SectionTitle>
-      <Card style={{ padding: 14, gap: 12 }}>
+      <Card style={{ padding: 14, gap: 14 }}>
         <View style={styles.wrap}>
-          {quickStarts().map((q) => <Chip key={q.label} label={q.label} active={start === iso(q.date)} onPress={() => setStart(iso(q.date))} />)}
-        </View>
-        <View style={styles.between}>
-          <Text style={text.strong}>Start date</Text>
-          <TextInput value={start} onChangeText={setStart} placeholder="YYYY-MM-DD" placeholderTextColor={colors.muted}
-            style={[styles.input, { width: 140, textAlign: 'center' }]} accessibilityLabel="Start date, year-month-day"
-            keyboardType="numbers-and-punctuation" maxLength={10} />
-        </View>
-        {!startDate && <Text style={styles.error}>Use the format YYYY-MM-DD, for example {iso(addDays(new Date(), 14))}.</Text>}
-        {tooEarly && <Text style={styles.error}>That date has passed.</Text>}
-        <Stepper label="Nights" value={nights} min={0} max={29} onChange={setNights} />
-        {startDate && <Text style={text.muted}>Home on {addDays(startDate, nights).toDateString()}</Text>}
-        <Stepper label="Travellers" value={travellers} min={1} max={12} onChange={setTravellers} />
-      </Card>
-
-      <SectionTitle>Style and interests</SectionTitle>
-      <Card style={{ padding: 14, gap: 12 }}>
-        <View style={styles.segment}>
-          {STYLES.map((s) => (
-            <Pressable key={s.key} accessibilityRole="button" accessibilityState={{ selected: style === s.key }}
-              onPress={() => setStyle(s.key)} style={[styles.segmentItem, style === s.key && styles.segmentActive]}>
-              <Text style={[styles.segmentText, style === s.key && { color: colors.fg }]}>{s.label}</Text>
-            </Pressable>
+          {quickStarts().map((q) => (
+            <Chip key={q.label} label={q.label} icon="flash-outline" active={start === iso(q.date)} onPress={() => setStart(iso(q.date))} />
           ))}
         </View>
+        <View style={styles.between}>
+          <Text style={text.strong}>Leaving</Text>
+          <DateField label="Start date" value={start} min={today} onChange={setStart} />
+        </View>
+        {tooEarly && <Text style={styles.error}>That date has passed.</Text>}
+        <Stepper label="Nights" value={nights} min={0} max={29} onChange={setNights}
+          shown={end ? `${nightsLabel(nights)} · ${formatTripDates(start, end)}` : nightsLabel(nights)} />
+        <Stepper label="Travellers" value={travellers} min={1} max={12} onChange={setTravellers} shown={travellersLabel(travellers)} />
+      </Card>
+
+      <SectionTitle>Travel style</SectionTitle>
+      <View style={[styles.styles, wide && { flexDirection: 'row' }]} accessibilityRole="radiogroup">
+        {STYLES.map((s) => {
+          const active = style === s.key;
+          return (
+            <Pressable key={s.key} accessibilityRole="radio" accessibilityState={{ checked: active }} accessibilityLabel={s.label}
+              onPress={() => setStyle(s.key)} style={[styles.styleCard, wide && { flex: 1 }, active && styles.styleActive]}>
+              <Ionicons name={s.icon} size={22} color={active ? GREEN : colors.muted} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={text.strong}>{s.label}</Text>
+                <Text style={text.muted}>{s.note}</Text>
+              </View>
+              {active && <Ionicons name="checkmark-circle" size={20} color={GREEN} />}
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <SectionTitle>What do you enjoy?</SectionTitle>
+      <Card style={{ padding: 14, gap: 12 }}>
         <View style={styles.wrap}>
           {(allInterests.data ?? []).map((i) => (
-            <Chip key={i.key} label={i.label} active={interests.includes(i.key)}
+            <Chip key={i.key} label={i.label} icon={interestIcon(i.key)} active={interests.includes(i.key)}
               onPress={() => setInterests((cur) => (cur.includes(i.key) ? cur.filter((x) => x !== i.key) : [...cur, i.key]))} />
           ))}
         </View>
@@ -184,31 +218,77 @@ export default function NewTrip() {
           placeholderTextColor={colors.muted} style={[styles.input, { minHeight: 70, textAlignVertical: 'top', paddingTop: 10 }]}
           multiline maxLength={500} accessibilityLabel="Notes for the plan" />
       </Card>
+    </View>
+  );
 
-      {create.isError && <Text style={styles.error}>{errorMessage(create.error)}</Text>}
-      <Button label={create.isPending ? 'Planning…' : 'Plan this trip'} icon="airplane-outline" color={GREEN}
-        disabled={!canCreate} onPress={submit} />
-      <Text style={[text.muted, { textAlign: 'center' }]}>
-        Personal AI Agent drafts a plan and a budget estimate. Nothing is booked.
-      </Text>
+  const summary = (
+    <Card style={styles.summary}>
+      <Text style={styles.summaryTitle}>{place ? place.name : 'Choose a destination'}</Text>
+      <View style={{ gap: 8 }}>
+        <SummaryLine icon="calendar-outline" label={end ? `${formatTripDates(start, end)} · ${nightsLabel(nights)}` : 'Pick a date'} />
+        <SummaryLine icon="people-outline" label={travellersLabel(travellers)} />
+        <SummaryLine icon={STYLES.find((s) => s.key === style)!.icon} label={STYLES.find((s) => s.key === style)!.label} />
+        {interests.length > 0 && (
+          <SummaryLine icon="heart-outline"
+            label={(allInterests.data ?? []).filter((i) => interests.includes(i.key)).map((i) => i.label).join(', ')} />
+        )}
+      </View>
+      {create.isPending ? <Planning /> : (
+        <Button label="Plan this trip" icon="airplane-outline" color={GREEN} disabled={!canCreate} onPress={submit} />
+      )}
+      {create.isError && <Text style={styles.error} accessibilityRole="alert">{errorMessage(create.error)}</Text>}
+      <Text style={text.muted}>Personal AI Agent drafts a day-by-day plan and a budget estimate. Nothing is booked.</Text>
+    </Card>
+  );
+
+  return (
+    <Screen width={wide ? 'content' : 'form'} title="Plan a trip" back>
+      {wide ? (
+        <View style={styles.columns}>
+          <View style={{ flex: 1, minWidth: 0 }}>{form}</View>
+          <View style={[styles.aside, STICKY]}>{summary}</View>
+        </View>
+      ) : (
+        <>
+          {form}
+          {summary}
+        </>
+      )}
     </Screen>
   );
 }
 
+function SummaryLine({ icon, label }: { icon: IconName; label: string }) {
+  return (
+    <View style={styles.stepRow}>
+      <Ionicons name={icon} size={17} color={GREEN} />
+      <Text style={[text.body, { flex: 1 }]}>{label}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 22 },
+  aside: { width: 340, marginTop: 30 },
+  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 36, paddingHorizontal: 12, borderRadius: 99, justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
-  chipText: { fontSize: 12, fontWeight: '600', color: colors.fg },
-  input: { minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12, fontSize: 14, color: colors.fg, backgroundColor: colors.bg },
-  result: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  chip: { minHeight: 38, paddingHorizontal: 12, borderRadius: 99, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+  chipText: { fontSize: 13, fontWeight: '600', color: colors.fg },
+  input: { minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12, fontSize: 15, color: colors.fg, backgroundColor: colors.surface },
+  searchIcon: { position: 'absolute', left: 14, top: 14, zIndex: 1 },
+  searchSpinner: { position: 'absolute', right: 12, top: 13 },
+  result: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 8, borderRadius: 10 },
+  picked: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
+  pin: { width: 40, height: 40, borderRadius: 20, backgroundColor: GREEN_SOFT, alignItems: 'center', justifyContent: 'center' },
   link: { color: colors.accentDark, fontWeight: '600', fontSize: 13 },
-  error: { color: colors.danger, fontSize: 12 },
+  error: { color: colors.danger, fontSize: 13 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   stepBtn: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   stepValue: { width: 36, textAlign: 'center', fontSize: 16, fontWeight: '700', color: colors.fg, fontVariant: ['tabular-nums'] },
-  segment: { flexDirection: 'row', backgroundColor: colors.lineSoft, borderRadius: 12, padding: 4 },
-  segmentItem: { flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  segmentActive: { backgroundColor: colors.surface },
-  segmentText: { fontSize: 13, fontWeight: '600', color: colors.muted },
+  styles: { gap: 10 },
+  styleCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.surface },
+  styleActive: { borderColor: GREEN, backgroundColor: GREEN_SOFT },
+  summary: { padding: 16, gap: 14 },
+  summaryTitle: { fontSize: 18, fontWeight: '700', color: colors.fg },
+  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

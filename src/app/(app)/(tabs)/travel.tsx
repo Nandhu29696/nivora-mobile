@@ -7,17 +7,20 @@ import { Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { useResponsive } from '@/core/responsive';
 import { formatTripDates, tripWhen, useSuggestions, useTrips, type Suggestion, type TripSummary } from '@/core/queries';
-import { AGENTS, colors } from '@/core/theme';
+import { nightsLabel, travellersLabel } from '@/components/trip/meta';
+import { AGENTS, colors, type IconName } from '@/core/theme';
 
 const GREEN = AGENTS.travel.color;
+const EMPTY_STEPS: { icon: IconName; text: string }[] = [
+  { icon: 'location-outline', text: 'Choose where and when, and what you enjoy.' },
+  { icon: 'list-outline', text: 'Get a day-by-day plan, a budget estimate and the forecast.' },
+  { icon: 'bag-handle-outline', text: 'Track bookings and add a packing list to your tasks.' },
+];
 
 function NextTrip({ trip }: { trip: TripSummary }) {
-  const chips = [
-    `${trip.nights} night${trip.nights === 1 ? '' : 's'}`,
-    `${trip.travellers} traveller${trip.travellers === 1 ? '' : 's'}`,
-    trip.flights_booked ? 'Transport booked' : 'Transport not booked',
-    ...(trip.nights > 0 ? [trip.stay_booked ? 'Stay booked' : 'Stay not booked'] : []),
-  ];
+  const chips = [nightsLabel(trip.nights), travellersLabel(trip.travellers)];
+  const bookings = [trip.flights_booked, ...(trip.nights > 0 ? [trip.stay_booked] : [])];
+  const booked = bookings.filter(Boolean).length;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Open trip to ${trip.city}`}
       onPress={() => router.push(`/trip/${trip.id}`)} style={styles.trip}>
@@ -30,6 +33,15 @@ function NextTrip({ trip }: { trip: TripSummary }) {
       </View>
       <View style={styles.chips}>
         {chips.map((c) => <View key={c} style={styles.chip}><Text style={styles.chipText}>{c}</Text></View>)}
+      </View>
+      <View style={{ gap: 6 }}>
+        <View style={styles.between}>
+          <Text style={styles.tripSmall}>Bookings</Text>
+          <Text style={styles.tripSmall}>{booked === bookings.length ? 'All booked' : `${booked} of ${bookings.length} booked`}</Text>
+        </View>
+        <View style={styles.progress}>
+          <View style={[styles.progressBar, { width: `${(booked / bookings.length) * 100}%` }]} />
+        </View>
       </View>
     </Pressable>
   );
@@ -53,14 +65,18 @@ function Idea({ s, last }: { s: Suggestion; last: boolean }) {
     params: { name: s.name, lat: String(s.latitude), lon: String(s.longitude), tz: s.timezone, cc: s.country_code },
   });
   return (
-    <Row last={last} onPress={open}>
-      <View style={{ flex: 1, gap: 2 }}>
+    <View style={[styles.idea, !last && styles.ideaDivider]}>
+      <View style={styles.ideaIcon}><Ionicons name="compass-outline" size={20} color={GREEN} /></View>
+      <View style={{ flex: 1, gap: 3 }}>
         <Text style={text.strong}>{s.name}</Text>
         <Text style={text.body}>{s.blurb}</Text>
         <Text style={[text.muted, { color: GREEN }]}>{s.reason}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Plan a trip to ${s.name}`} onPress={open} style={styles.planThis}>
+          <Ionicons name="add" size={15} color={GREEN} />
+          <Text style={styles.planThisText}>Plan this</Text>
+        </Pressable>
       </View>
-      <Ionicons name="add-circle-outline" size={22} color={GREEN} />
-    </Row>
+    </View>
   );
 }
 
@@ -81,11 +97,16 @@ export default function Travel() {
   ) : next ? (
     <NextTrip trip={next} />
   ) : (
-    <Card style={{ padding: 16, gap: 10 }}>
-      <Text style={text.strong}>Plan your next trip</Text>
-      <Text style={text.body}>
-        Personal AI Agent estimates a budget, drafts a day-by-day plan, checks the forecast and can add a packing list to your tasks.
-      </Text>
+    <Card style={{ padding: 18, gap: 14 }}>
+      <Text style={text.big}>Plan your next trip</Text>
+      <View style={{ gap: 10 }}>
+        {EMPTY_STEPS.map((step) => (
+          <View key={step.text} style={styles.emptyStep}>
+            <View style={styles.ideaIcon}><Ionicons name={step.icon} size={18} color={GREEN} /></View>
+            <Text style={[text.body, { flex: 1 }]}>{step.text}</Text>
+          </View>
+        ))}
+      </View>
       <Button label="Plan a trip" icon="airplane-outline" color={GREEN} onPress={() => router.push('/trip/new')} />
     </Card>
   );
@@ -153,4 +174,12 @@ const styles = StyleSheet.create({
   chip: { backgroundColor: '#355a1b', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 },
   chipText: { color: '#fff', fontSize: 11, fontWeight: '600' },
   error: { color: colors.danger, fontSize: 12 },
+  progress: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
+  progressBar: { height: '100%', borderRadius: 3, backgroundColor: '#fff' },
+  idea: { flexDirection: 'row', gap: 12, padding: 14 },
+  ideaDivider: { borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
+  ideaIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: AGENTS.travel.soft, alignItems: 'center', justifyContent: 'center' },
+  planThis: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 36, paddingHorizontal: 12, marginTop: 4, borderRadius: 99, borderWidth: 1, borderColor: GREEN },
+  planThisText: { color: GREEN, fontSize: 12, fontWeight: '700' },
+  emptyStep: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 });

@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Card, Row, Screen, SectionTitle, go, text } from '@/components/ui';
+import { VerifyEmailBanner } from '@/components/verify-banner';
 import { errorMessage } from '@/core/api';
 import { useAuth } from '@/core/auth-store';
 import { connectGoogle } from '@/core/connect';
@@ -360,6 +361,7 @@ function SettingsDesktop() {
 
   return (
     <Screen title="Settings">
+      <VerifyEmailBanner />
       <View style={styles.deskLayout}>
         <View style={styles.deskSide} accessibilityRole="tablist">
           {SECTIONS.map((x) => {
@@ -389,6 +391,7 @@ function SettingsMobile() {
 
   return (
     <Screen width="form" back title="Settings">
+      <VerifyEmailBanner />
       <Card>
         <Row last>
           <View style={styles.avatar}><Text style={styles.avatarText}>{(user?.display_name ?? user?.email ?? '?').charAt(0).toUpperCase()}</Text></View>
