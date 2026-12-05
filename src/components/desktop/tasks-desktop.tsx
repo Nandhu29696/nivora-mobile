@@ -76,9 +76,14 @@ function QuickAdd({ inputRef }: { inputRef: React.RefObject<ComponentRef<typeof 
   const [due, setDue] = useState(0);
   const [priority, setPriority] = useState<Task['priority']>('normal');
   const [focused, setFocused] = useState(false);
+  // Enter skips the disabled button, and two quick presses both come before isPending
+  // updates: a ref is set at once, so the second press doesn't add the task twice.
+  const adding = useRef(false);
   const add = () => {
-    if (!title.trim()) return;
-    create.mutate({ title: title.trim(), due_at: dueChoices()[due].value(), priority }, { onSuccess: () => setTitle('') });
+    if (!title.trim() || adding.current) return;
+    adding.current = true;
+    create.mutate({ title: title.trim(), due_at: dueChoices()[due].value(), priority },
+      { onSuccess: () => setTitle(''), onSettled: () => { adding.current = false; } });
   };
   return (
     <Card style={styles.quick}>

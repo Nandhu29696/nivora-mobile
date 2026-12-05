@@ -29,6 +29,8 @@ type AuthState = {
   /** Kept in memory only. The refresh token lives in the Keystore / Keychain (localStorage on web). */
   accessToken: string | null;
   busy: boolean;
+  /** Offline and trying the server again (the offline screen stays up meanwhile). */
+  retrying: boolean;
   error: string | null;
   bootstrap: () => Promise<void>;
   signInWithGoogle: () => Promise<void>;
@@ -97,18 +99,28 @@ export const useAuth = create<AuthState>((set, get) => {
     user: null,
     accessToken: null,
     busy: false,
+    retrying: false,
     error: null,
 
     bootstrap: async () => {
       // Web builds before the cookie change kept the token in localStorage: remove it.
       if (IS_WEB) await deleteToken(REFRESH_KEY);
-      if (get().status === 'offline') set({ status: 'loading', error: null });  // trying again
-      const token = await refresh();
-      if (!token && get().status === 'loading') {
-        // A refused sign-in (401) has already signed out and removed the saved token. If the
-        // token is still here, the server just couldn't be reached: keep it and say so.
-        const kept = !IS_WEB && !!(await getToken(REFRESH_KEY));
-        set({ status: kept ? 'offline' : 'signedOut' });
+      // Trying again from the offline screen keeps it up (not a blank "loading" screen).
+      if (get().status === 'offline') {
+        if (get().retrying) return;
+        set({ retrying: true, error: null });
+      }
+      try {
+        const token = await refresh();
+        const status = get().status;
+        if (!token && (status === 'loading' || status === 'offline')) {
+          // A refused sign-in (401) has already signed out and removed the saved token. If
+          // the token is still here, the server just couldn't be reached: keep it, say so.
+          const kept = !IS_WEB && !!(await getToken(REFRESH_KEY));
+          set({ status: kept ? 'offline' : 'signedOut' });
+        }
+      } finally {
+        set({ retrying: false });
       }
     },
 

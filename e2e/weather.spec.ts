@@ -177,6 +177,7 @@ test('after signing out, the next person sees none of the last one’s data', as
 
   // Moving within the app (no reload), so only the app's own cache could show Sam's place.
   await page.getByRole('link', { name: 'Weather' }).click();
-  await expect(page.getByText('Weather for where you are')).toBeVisible();
+  // Kim's places failed to load: that's said, rather than showing Sam's or the first-run setup.
+  await expect(page.getByText('Couldn’t load your places')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Home · Leeds' })).toHaveCount(0);
 });

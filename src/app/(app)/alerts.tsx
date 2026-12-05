@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { PageTop, Pager, usePaged } from '@/components/pager';
-import { AgentIcon, Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
+import { AgentIcon, Button, Card, LoadError, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { openLink } from '@/core/links';
 import { usePushStatus } from '@/core/push';
@@ -23,6 +23,7 @@ import {
   type Preferences,
 } from '@/core/queries';
 import { AGENTS, colors, type AgentKey } from '@/core/theme';
+import { confirmAction } from '@/core/confirm';
 
 const CHANNELS: { key: 'push_enabled' | 'email_enabled'; label: string; note: string }[] = [
   { key: 'push_enabled', label: 'Push notifications', note: Platform.OS === 'web' ? 'The phone app and browsers you turn on' : 'This phone' },
@@ -73,7 +74,11 @@ function WhatsAppSetup({ prefs }: { prefs: Preferences }) {
           <Switch accessibilityLabel="WhatsApp" value={prefs.whatsapp_enabled} trackColor={{ true: colors.accent }}
             onValueChange={(v) => update.mutate({ whatsapp_enabled: v })} />
         </Row>
-        <Row last onPress={() => stop.mutate()}>
+        <Row last onPress={() => {
+          if (stop.isPending) return;
+          confirmAction('Stop WhatsApp alerts?', 'Your number is forgotten. To use WhatsApp again you’ll verify it again.',
+            'Stop', () => stop.mutate());
+        }}>
           <Text style={[text.strong, { color: colors.danger, flex: 1 }]}>Stop WhatsApp and forget my number</Text>
         </Row>
       </>
@@ -189,6 +194,8 @@ export default function Alerts() {
           <SectionTitle>Recent alerts</SectionTitle>
           {history.isLoading ? (
             <ActivityIndicator color={colors.accent} />
+          ) : history.isError ? (
+            <LoadError what="recent alerts" error={history.error} onRetry={() => void history.refetch()} />
           ) : history.data?.length ? (
             <Card>
               <PageTop paged={paged} />

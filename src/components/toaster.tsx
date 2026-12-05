@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useResponsive } from '@/core/responsive';
 import { useToasts, type ToastTone } from '@/core/toast';
 import { colors, radius, shadow, type IconName } from '@/core/theme';
 
@@ -10,13 +12,19 @@ const TONE: Record<ToastTone, { icon: IconName; color: string; bg: string }> = {
   info: { icon: 'information-circle', color: '#2a5a80', bg: '#dde9f3' },
 };
 
-/** Action messages in the bottom-right corner of the website. Screen readers hear them too. */
+/** Action messages: bottom-right on a wide website, full width above the assistant button on
+ * a narrow one, and at the top under the status bar in the phone app. Screen readers hear
+ * them too. */
 export function Toaster() {
   const toasts = useToasts((s) => s.toasts);
   const dismiss = useToasts((s) => s.dismiss);
-  if (Platform.OS !== 'web' || !toasts.length) return null;
+  const insets = useSafeAreaInsets();
+  const { width } = useResponsive();
+  if (!toasts.length) return null;
+  const place = Platform.OS !== 'web' ? [styles.phone, { top: insets.top + 8 }]
+    : width < 600 ? styles.webNarrow : styles.webWide;
   return (
-    <View style={styles.stack} pointerEvents="box-none" accessibilityLiveRegion="polite">
+    <View style={[styles.stack, place]} pointerEvents="box-none" accessibilityLiveRegion="polite">
       {toasts.map((t) => {
         const tone = TONE[t.tone];
         return (
@@ -37,7 +45,11 @@ export function Toaster() {
 }
 
 const styles = StyleSheet.create({
-  stack: { position: 'fixed' as 'absolute', right: 24, bottom: 24, gap: 10, zIndex: 1000, maxWidth: 400, width: '100%', alignItems: 'flex-end' },
+  stack: { gap: 10, zIndex: 1000 },
+  webWide: { position: 'fixed' as 'absolute', right: 24, bottom: 24, maxWidth: 400, width: '100%', alignItems: 'flex-end' },
+  // Above the floating assistant button (56px, 20px from the edge), inside the screen edges.
+  webNarrow: { position: 'fixed' as 'absolute', left: 12, right: 12, bottom: 88, alignItems: 'stretch' },
+  phone: { position: 'absolute', left: 12, right: 12, alignItems: 'stretch', elevation: 12 },
   toast: {
     flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingLeft: 12, paddingRight: 10,
     borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, ...shadow.panel,

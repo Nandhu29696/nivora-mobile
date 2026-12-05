@@ -7,6 +7,7 @@ import { useChat, useConversations, useDeleteConversation, type ChatItem } from 
 import { useAuth } from '@/core/auth-store';
 import { greeting } from '@/core/responsive';
 import { colors, radius } from '@/core/theme';
+import { confirmAction } from '@/core/confirm';
 
 const SUGGESTIONS = ['What’s my day like?', 'What’s due today?', 'Will it rain this week?', 'Any email I should answer?',
   'What’s in the news?', 'When is my next trip?'];
@@ -71,8 +72,10 @@ function History({ current, onOpen, onDeleted }: {
             <Text style={styles.historyDate}>{new Date(c.updated_at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</Text>
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={`Delete “${c.title}”`} hitSlop={8}
-            onPress={() => remove.mutate(c.id, { onSuccess: () => onDeleted(c.id) })} disabled={remove.isPending}>
-            <Ionicons name="trash-outline" size={16} color={colors.muted} />
+            onPress={() => confirmAction('Delete this conversation?', c.title || 'Conversation', 'Delete',
+              () => remove.mutate(c.id, { onSuccess: () => onDeleted(c.id) }))}
+            disabled={remove.isPending} style={styles.historyDelete}>
+            <Ionicons name="trash-outline" size={18} color={colors.muted} />
           </Pressable>
         </View>
       ))}
@@ -195,6 +198,7 @@ export function ChatView({ conversationId = null, onConversation, pending, onPen
 }
 
 const styles = StyleSheet.create({
+  historyDelete: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   wrap: { flex: 1, minHeight: 0 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
   headIcon: { width: 30, height: 30, borderRadius: 10, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },

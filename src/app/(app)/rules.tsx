@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 're
 
 import { PagedList } from '@/components/pager';
 import { TextField } from '@/components/fields';
-import { Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
+import { Button, Card, LoadError, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { useCreateRule, useDeleteRule, useParseRule, useRules, useUpdateRule, type Rule, type RuleKind } from '@/core/queries';
 import { useResponsive } from '@/core/responsive';
@@ -100,6 +100,8 @@ export default function Rules() {
       <SectionTitle>Your rules</SectionTitle>
       {rules.isLoading ? (
         <ActivityIndicator color={colors.accent} />
+      ) : rules.isError ? (
+        <LoadError what="your rules" error={rules.error} onRetry={() => void rules.refetch()} />
       ) : rules.data?.length ? (
         <PagedList items={rules.data} noun="rules" render={(r, last) => <RuleRow key={r.id} rule={r} last={last} />} />
       ) : (

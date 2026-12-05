@@ -6,6 +6,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Backdrop } from '@/components/backdrop';
+import { errorMessage } from '@/core/api';
 import { ProfileButton } from '@/components/profile-menu';
 import { Footer, useInTopNav } from '@/components/web-shell';
 import { CONTENT_MAX, FORM_MAX, FULL_MAX, useResponsive } from '@/core/responsive';
@@ -201,6 +202,20 @@ export function Button({ label, onPress, variant = 'primary', icon, disabled, co
   );
 }
 
+/** A list or panel whose data didn't load: say so (not "nothing here"), and offer a retry. */
+export function LoadError({ error, onRetry, what = 'this' }: { error: unknown; onRetry: () => void; what?: string }) {
+  return (
+    <View style={styles.loadError} accessibilityRole="alert">
+      <Ionicons name="cloud-offline-outline" size={20} color={colors.danger} />
+      <View style={{ flex: 1, minWidth: 160 }}>
+        <Text style={text.strong}>Couldn’t load {what}</Text>
+        <Text style={text.muted}>{errorMessage(error)}</Text>
+      </View>
+      <Button label="Try again" variant="secondary" icon="refresh" onPress={onRetry} />
+    </View>
+  );
+}
+
 export function go(href: Href) {
   return () => router.push(href);
 }
@@ -213,6 +228,7 @@ export const text = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  loadError: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.md, backgroundColor: colors.dangerSoft },
   safe: { flex: 1, backgroundColor: colors.pageBase },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 10 },
   title: { fontSize: 28, fontWeight: '500', color: colors.fg, letterSpacing: -0.8 },

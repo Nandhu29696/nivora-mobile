@@ -151,10 +151,12 @@ export const usePreferences = () =>
   useQuery({ queryKey: ['preferences'], queryFn: () => get<Preferences>('/api/v1/notifications/preferences') });
 
 /** Refresh everything a change could affect. */
+/** What a task or approval change can affect, anywhere in the app. */
+export const TASK_KEYS = ['tasks', 'agenda', 'calendar', 'approvals', 'reminders', 'notifications', 'trip', 'brief'];
+
 function useInvalidate() {
   const qc = useQueryClient();
-  return () =>
-    Promise.all(['tasks', 'agenda', 'calendar', 'approvals', 'reminders', 'notifications', 'trip', 'brief'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+  return () => Promise.all(TASK_KEYS.map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
 export function useCreateTask() {
@@ -248,12 +250,33 @@ export function useCancelReminder() {
   });
 }
 
+/**
+ * Settings saved a field at a time (chips and switches): show the change at once, and send the
+ * saves one after another. Without this, two quick taps both start from the same old value and
+ * the second save quietly undoes the first.
+ */
+function quickSettings<T extends object>(qc: QueryClient, key: readonly unknown[]) {
+  return {
+    scope: { id: JSON.stringify(key) },
+    onMutate: async (changes: Partial<T>) => {
+      await qc.cancelQueries({ queryKey: key, exact: true });
+      const before = qc.getQueryData<T>(key);
+      if (before) qc.setQueryData<T>(key, { ...before, ...changes });
+      return { before };
+    },
+    onError: (_e: Error, _v: Partial<T>, ctx: { before?: T } | undefined) => {
+      if (ctx?.before) qc.setQueryData(key, ctx.before);
+    },
+  };
+}
+
 export function useUpdatePreferences() {
   const qc = useQueryClient();
   return useMutation({
     meta: { success: 'Alert settings saved' },
     mutationFn: (changes: Partial<Preferences>) =>
       api.put<Preferences>('/api/v1/notifications/preferences', changes).then((r) => r.data),
+    ...quickSettings<Preferences>(qc, ['preferences']),
     onSuccess: (data) => qc.setQueryData(['preferences'], data),
   });
 }
@@ -549,6 +572,7 @@ export function useUpdateNewsPrefs() {
   return useMutation({
     meta: { success: 'News settings saved' },
     mutationFn: (changes: Partial<NewsPrefs>) => api.put<NewsPrefs>('/api/v1/news/preferences', changes).then((r) => r.data),
+    ...quickSettings<NewsPrefs>(qc, ['news', 'prefs']),
     onSuccess: (data) => {
       qc.setQueryData(['news', 'prefs'], data);
       qc.invalidateQueries({ queryKey: ['news', 'feed'] });
@@ -809,6 +833,7 @@ export function useUpdateBriefSettings() {
     meta: { success: 'Brief settings saved' },
     mutationFn: (changes: Partial<BriefSettings>) =>
       api.put<BriefSettings>('/api/v1/assistant/brief/settings', changes).then((r) => r.data),
+    ...quickSettings<BriefSettings>(qc, ['brief', 'settings']),
     onSuccess: (data) => {
       qc.setQueryData(['brief', 'settings'], data);
       qc.invalidateQueries({ queryKey: ['brief'], exact: true });

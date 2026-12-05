@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
-import { Button, Card, Row, Screen, SectionTitle, text } from '@/components/ui';
+import { Button, Card, LoadError, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { currentPlace, LocationError, locationPermission, type LocationPermission } from '@/core/location';
 import { useResponsive } from '@/core/responsive';
@@ -20,6 +20,7 @@ import {
 } from '@/core/queries';
 import { AGENTS, colors } from '@/core/theme';
 import { isNight, weatherIcon } from '@/core/weather-icons';
+import { confirmAction } from '@/core/confirm';
 
 const BLUE = AGENTS.weather.color;
 const CLIMATE_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
@@ -266,6 +267,9 @@ export default function Weather() {
 
       {places.isLoading ? (
         <ActivityIndicator color={BLUE} />
+      ) : places.isError ? (
+        // Not the first-run setup: that would add Home again on top of places we couldn't load.
+        <LoadError what="your places" error={places.error} onRetry={() => void places.refetch()} />
       ) : !list.length ? (
         !adding && <SetUpFromLocation onSearch={() => setAdding(true)} />
       ) : (
@@ -375,7 +379,11 @@ export default function Weather() {
                     <Text style={[text.strong, { flex: 1 }]}>Show this place on Today</Text>
                   </Row>
                 )}
-                <Row last onPress={() => remove.mutate(place.id)}>
+                <Row last onPress={() => {
+                  if (remove.isPending) return;
+                  confirmAction(`Remove ${place.label}?`, 'Its forecast and weather alerts stop. You can add it again later.',
+                    'Remove', () => remove.mutate(place.id));
+                }}>
                   <Ionicons name="trash-outline" size={20} color={colors.danger} />
                   <Text style={[text.strong, { flex: 1, color: colors.danger }]}>Remove {place.label}</Text>
                 </Row>

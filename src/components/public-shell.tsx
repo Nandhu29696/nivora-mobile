@@ -28,11 +28,13 @@ function Cta({ label, primary, onPress }: { label: string; primary?: boolean; on
 
 export function PublicNav() {
   const signedIn = useAuth((s) => s.status === 'signedIn');
-  const { wide } = useResponsive();
+  const { wide, width } = useResponsive();
+  // Phones: the mark only, so both buttons fit without the page scrolling sideways.
+  const narrow = width < 480;
   return (
     <View style={styles.nav} accessibilityRole="header">
-      <View style={[styles.inner, styles.navRow]}>
-        <Link href="/" accessibilityLabel={`${SITE_NAME} home`}><Logo /></Link>
+      <View style={[styles.inner, styles.navRow, narrow && { gap: 8 }]}>
+        <Link href="/" accessibilityLabel={`${SITE_NAME} home`}><Logo compact={narrow} /></Link>
         {wide && (
           <View style={styles.navLinks}>
             {PAGES.map((p) => <Link key={p.label} href={p.href} style={styles.navLink}>{p.label}</Link>)}

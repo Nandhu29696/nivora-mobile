@@ -89,6 +89,7 @@ test('saved conversations can be opened and deleted', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Open Weather' })).toContainText('9° · Light rain');
 
   await page.getByRole('button', { name: 'Conversations' }).click();
+  page.once('dialog', (d) => d.accept());  // it asks first
   await page.getByRole('button', { name: 'Delete “Weekend plans”' }).click();
   await expect(page.getByText('No conversations yet.')).toBeVisible();
 });
@@ -223,6 +224,7 @@ test('deleting the open conversation starts a new one', async ({ page }) => {
   await expect(page.getByText('Yes, light rain on Saturday.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Conversations' }).click();
+  page.once('dialog', (d) => d.accept());  // it asks first
   await page.getByRole('button', { name: 'Delete “Weekend plans”' }).click();
   await expect(page.getByText('No conversations yet.')).toBeVisible();
   await page.getByRole('button', { name: 'Back to chat' }).click();

@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { PageTop, Pager, usePaged } from '@/components/pager';
-import { Button, Card, Chip, Pill, Screen, go, text } from '@/components/ui';
+import { Button, Card, Chip, go, LoadError, Pill, Screen, text } from '@/components/ui';
 import { errorMessage } from '@/core/api';
 import { connectGoogle } from '@/core/connect';
 import {
@@ -196,6 +196,8 @@ function EmailDesktop() {
           <PageTop paged={paged} />
           {messages.isLoading ? (
             <View style={desk.empty}><ActivityIndicator color={PURPLE} /></View>
+          ) : messages.isError ? (
+            <View style={{ padding: 14 }}><LoadError what="your email" error={messages.error} onRetry={() => void messages.refetch()} /></View>
           ) : !list.length ? (
             <View style={desk.empty}>
               <Ionicons name="mail-open-outline" size={28} color={PURPLE} />
@@ -292,6 +294,8 @@ function EmailMobile() {
 
           {messages.isLoading ? (
             <ActivityIndicator color={PURPLE} />
+          ) : messages.isError ? (
+            <LoadError what="your email" error={messages.error} onRetry={() => void messages.refetch()} />
           ) : !messages.data?.length ? (
             <Text style={text.muted}>{category ? 'Nothing in this group from the last week.' : 'No email from the last 14 days yet.'}</Text>
           ) : (

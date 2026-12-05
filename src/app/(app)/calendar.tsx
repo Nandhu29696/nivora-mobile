@@ -103,7 +103,14 @@ export default function CalendarScreen() {
   const connected = status === 'connected';
   const dayItems = items.get(dayKey(selected)) ?? [];
 
-  const moveMonth = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
+  const moveMonth = (n: number) => {
+    const next = new Date(month.getFullYear(), month.getMonth() + n, 1);
+    setMonth(next);
+    // The day panel follows: today if it's in that month, otherwise the 1st. (Keeping the old
+    // day would say "Nothing planned" for a day the new month's data doesn't cover.)
+    const inMonth = today.getFullYear() === next.getFullYear() && today.getMonth() === next.getMonth();
+    setSelected(inMonth ? new Date(today.getFullYear(), today.getMonth(), today.getDate()) : next);
+  };
   const goToday = () => {
     setMonth(new Date(today.getFullYear(), today.getMonth(), 1));
     setSelected(new Date(today.getFullYear(), today.getMonth(), today.getDate()));

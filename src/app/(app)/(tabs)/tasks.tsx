@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { PageTop, Pager, usePaged } from '@/components/pager';
@@ -140,11 +140,16 @@ function TasksMobile() {
   const overdue = useTasks('overdue');
   const approvals = useApprovals();
   const create = useCreateTask();
+  // Enter skips the disabled button, and two quick presses both come before isPending
+  // updates: a ref is set at once, so the second press doesn't add the task twice.
+  const adding = useRef(false);
 
   const add = () => {
     const trimmed = title.trim();
-    if (!trimmed) return;
-    create.mutate({ title: trimmed, due_at: dueFor(due) }, { onSuccess: () => setTitle('') });
+    if (!trimmed || adding.current) return;
+    adding.current = true;
+    create.mutate({ title: trimmed, due_at: dueFor(due) },
+      { onSuccess: () => setTitle(''), onSettled: () => { adding.current = false; } });
   };
   const pending = approvals.data?.length ?? 0;
 

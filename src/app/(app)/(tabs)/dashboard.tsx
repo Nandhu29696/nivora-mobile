@@ -8,7 +8,7 @@ import { AgentGrid } from '@/components/agent-grid';
 import { AssistantBar } from '@/components/assistant-bar';
 import { ProfileButton } from '@/components/profile-menu';
 import { StatTile } from '@/components/stat-tile';
-import { Button, Card, Chip, IconButton, Panel, Row, Screen, SectionTitle, go, text } from '@/components/ui';
+import { Button, Card, Chip, go, IconButton, LoadError, Panel, Row, Screen, SectionTitle, text } from '@/components/ui';
 import { VerifyEmailBanner } from '@/components/verify-banner';
 import { useInTopNav } from '@/components/web-shell';
 import { errorMessage } from '@/core/api';
@@ -131,16 +131,20 @@ function ActionsPanel({ style }: { style?: StyleProp<ViewStyle> }) {
   const waiting = approvals.data ?? [];
   const count = tasks.length + waiting.length;
   const loading = today.isLoading || overdue.isLoading || approvals.isLoading;
+  const failed = [today, overdue, approvals].find((q) => q.isError);
   const shownApprovals = waiting.slice(0, 2);
 
   return (
     <Panel style={style} title="Actions"
-      subtitle={loading ? 'Loading…' : count ? `${count} ${count === 1 ? 'thing' : 'things'} to do` : 'All clear'}
+      subtitle={loading ? 'Loading…' : failed ? 'Couldn’t load' : count ? `${count} ${count === 1 ? 'thing' : 'things'} to do` : 'All clear'}
       actions={<>
         <IconButton icon="add" label="Add a task" tone="surface" onPress={go('/tasks')} />
         <IconButton label="Open tasks" tone="surface" onPress={go('/tasks')} />
       </>}>
-      {loading ? <ActivityIndicator color={colors.accent} /> : count === 0 ? (
+      {loading ? <ActivityIndicator color={colors.accent} /> : failed ? (
+        <LoadError what="your tasks" error={failed.error}
+          onRetry={() => { void today.refetch(); void overdue.refetch(); void approvals.refetch(); }} />
+      ) : count === 0 ? (
         <Empty icon="checkmark-done-outline" title="You’re all clear" body="Nothing due or waiting for you. Add a task, or ask for help above." />
       ) : (
         <>

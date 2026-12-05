@@ -11,7 +11,7 @@ const RETRY_MS = 20_000;
 /** The phone is signed in but the server can't be reached: keep the sign-in and try again. */
 export function Offline() {
   const bootstrap = useAuth((s) => s.bootstrap);
-  const busy = useAuth((s) => s.status === 'loading');
+  const busy = useAuth((s) => s.retrying);
   useEffect(() => {
     const t = setInterval(() => { void bootstrap(); }, RETRY_MS);
     return () => clearInterval(t);

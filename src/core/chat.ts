@@ -13,7 +13,10 @@ import { create } from 'zustand';
 
 import { accessToken, api, errorMessage, IS_WEB, refreshAccessToken } from './api';
 import { API_BASE_URL } from './config';
-import { getPage } from './queries';
+import { getPage, TASK_KEYS } from './queries';
+
+/** Tools that change the user's data, so pages showing it need fetching again. */
+const ACTION_TOOLS = new Set(['add_task', 'complete_task', 'log_health']);
 
 export type ChatCard = { kind: string } & Record<string, unknown>;
 
@@ -192,6 +195,7 @@ export function useChat(initialId: string | null = null, onConversation?: (id: s
     setBusy(true);
     const ctrl = new AbortController();
     abort.current = ctrl;
+    let acted = false;  // the assistant changed something (added a task, logged water…)
 
     const update = (fn: (prev: ChatItem[]) => ChatItem[]) => setItems(fn);
     const answer = (patch: Partial<Extract<ChatItem, { role: 'assistant' }>>) =>
@@ -203,6 +207,7 @@ export function useChat(initialId: string | null = null, onConversation?: (id: s
         else if (e.type === 'text') {
           update((prev) => prev.map((i) => (i.id === answerId && i.role === 'assistant' ? { ...i, text: i.text + e.delta } : i)));
         } else if (e.type === 'tool') {
+          if (e.status === 'done' && ACTION_TOOLS.has(e.name)) acted = true;
           update((prev) => {
             const exists = prev.some((i) => i.id === e.id);
             const tool: ChatItem = { id: e.id, role: 'tool', name: e.name, status: e.status, card: e.card };
@@ -236,6 +241,8 @@ export function useChat(initialId: string | null = null, onConversation?: (id: s
       setBusy(false);
       abort.current = null;
       void qc.invalidateQueries({ queryKey: ['conversations'] });
+      // The page behind the chat shows the change too, not only the chat.
+      if (acted) for (const k of [...TASK_KEYS, 'health']) void qc.invalidateQueries({ queryKey: [k] });
     }
   }, [busy, conversationId, qc, setConversation]);
 

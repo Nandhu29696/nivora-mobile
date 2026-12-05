@@ -37,6 +37,12 @@ function Interests({ prefs, topics, onClose }: { prefs: NewsPrefs; topics: { key
   const update = useUpdateNewsPrefs();
   const [keywords, setKeywords] = useState(prefs.keywords.join(', '));
   const [muted, setMuted] = useState(prefs.muted.join(', '));
+  // The website has no onEndEditing: save when the field loses focus or Enter is pressed,
+  // and only if the words changed.
+  const saveWords = (field: 'keywords' | 'muted', value: string) => {
+    const next = words(value);
+    if (next.join('|') !== prefs[field].join('|')) update.mutate({ [field]: next });
+  };
   const toggleTopic = (key: string) =>
     update.mutate({ topics: prefs.topics.includes(key) ? prefs.topics.filter((t) => t !== key) : [...prefs.topics, key] });
 
@@ -53,10 +59,10 @@ function Interests({ prefs, topics, onClose }: { prefs: NewsPrefs; topics: { key
         {topics.map((t) => <Chip key={t.key} label={t.label} active={prefs.topics.includes(t.key)} onPress={() => toggleTopic(t.key)} />)}
       </View>
       <Text style={text.muted}>Keywords to follow (comma separated)</Text>
-      <TextInput value={keywords} onChangeText={setKeywords} onEndEditing={() => update.mutate({ keywords: words(keywords) })}
+      <TextInput value={keywords} onChangeText={setKeywords} onBlur={() => saveWords('keywords', keywords)} onSubmitEditing={() => saveWords('keywords', keywords)}
         placeholder="e.g. Leeds, electric cars" placeholderTextColor={colors.muted} style={styles.input} accessibilityLabel="Keywords to follow" />
       <Text style={text.muted}>Hide stories mentioning</Text>
-      <TextInput value={muted} onChangeText={setMuted} onEndEditing={() => update.mutate({ muted: words(muted) })}
+      <TextInput value={muted} onChangeText={setMuted} onBlur={() => saveWords('muted', muted)} onSubmitEditing={() => saveWords('muted', muted)}
         placeholder="e.g. celebrity" placeholderTextColor={colors.muted} style={styles.input} accessibilityLabel="Words to hide" />
       <View style={styles.between}>
         <Text style={text.strong}>Daily digest</Text>
