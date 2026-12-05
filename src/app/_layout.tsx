@@ -11,6 +11,7 @@ import { Toaster } from '@/components/toaster';
 import { WebTooltips } from '@/components/web-tooltips';
 import { errorMessage } from '@/core/api';
 import { useAuth } from '@/core/auth-store';
+import { useChatPanel } from '@/core/chat';
 import { colors } from '@/core/theme';
 import { toast } from '@/core/toast';
 
@@ -36,6 +37,16 @@ export default function RootLayout() {
   useEffect(() => {
     bootstrap();
   }, [bootstrap]);
+
+  // Another person may sign in next on this browser or phone: when the signed-in user goes
+  // away or changes, drop everything cached for the last one (tasks, email, weather, chat).
+  useEffect(() => useAuth.subscribe((now, before) => {
+    const was = before.user?.id;
+    if (was && now.user?.id !== was) {
+      queryClient.clear();
+      useChatPanel.setState({ open: false, conversationId: null, pending: null });
+    }
+  }), [queryClient]);
 
   useEffect(() => {
     if (Platform.OS === 'web') loadWebFont();

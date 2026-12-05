@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { fakeApi, type FakeApi } from './fake-api';
+import { failWith, fakeApi, USER, type FakeApi } from './fake-api';
 
 // The Weather page's climate parts: the air-quality and UV card, climate warnings, and the
 // "Climate news alerts" switch, which saves to the account and survives a reload.
@@ -147,4 +147,35 @@ test('if location is blocked, it says so and searching still works', async ({ pa
   await page.getByRole('button', { name: 'Search for a town instead' }).click();
   await expect(page.getByLabel('Search for a place')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Use my current location' })).toBeVisible();
+});
+
+test('after signing out, the next person sees none of the last one’s data', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'uses the desktop top bar to move between pages');
+  const OTHER = { ...USER, id: '00000000-0000-4000-8000-000000000002', email: 'kim@example.com', display_name: 'Kim' };
+  let who: 'sam' | 'kim' = 'sam';
+  await fakeApi(page, {
+    // Kim's request fails, so only a leftover copy of Sam's could put a place on screen.
+    'GET /api/v1/weather/places': () => (who === 'sam' ? [PLACE] : failWith(500, 'Down')),
+    'GET /api/v1/weather/forecast': () => forecast(),
+    'GET /api/v1/weather/climate-watch': () => ({ enabled: true, last_sent_on: null }),
+    'POST /api/v1/auth/logout': () => null,
+    'POST /api/v1/auth/login': () => {
+      who = 'kim';
+      return { access_token: 'kim', refresh_token: null, expires_in: 900, user: OTHER };
+    },
+  });
+  await page.goto('/weather');
+  await expect(page.getByRole('button', { name: 'Home · Leeds' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await page.getByLabel('Email').fill('kim@example.com');
+  await page.getByRole('textbox', { name: 'Password' }).fill('a long password');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).not.toHaveURL(/login/);
+
+  // Moving within the app (no reload), so only the app's own cache could show Sam's place.
+  await page.getByRole('link', { name: 'Weather' }).click();
+  await expect(page.getByText('Weather for where you are')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Home · Leeds' })).toHaveCount(0);
 });
