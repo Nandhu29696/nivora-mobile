@@ -79,11 +79,28 @@ export async function connectGoogle(service: Integration['service']): Promise<Co
   return returnOutcome(service, Linking.parse(result.url).queryParams ?? {});
 }
 
+/**
+ * The app's part after Google: the server only connects once this signed-in app confirms
+ * with the one-time `finish` code, so a link someone else started can't connect their
+ * account to yours (or yours to theirs).
+ */
+async function confirmConnection(service: Integration['service'], finish: string): Promise<ConnectOutcome> {
+  try {
+    const { data } = await api.post<{ status: 'connected' | 'error'; reason: string | null }>(
+      '/api/v1/integrations/google/finish', { finish });
+    if (data.status === 'connected') return connectedOutcome(service);
+    return { ok: false, message: REASONS[data.reason ?? ''] ?? 'Connecting failed. Try again.' };
+  } catch (error) {
+    return { ok: false, message: errorMessage(error) };
+  }
+}
+
 /** What the server's redirect back to the app means (`?status=…&reason=…`). */
 export function returnOutcome(
   service: Integration['service'],
   params: Record<string, unknown>,
 ): Promise<ConnectOutcome> | ConnectOutcome {
+  if (params.status === 'confirm' && typeof params.finish === 'string') return confirmConnection(service, params.finish);
   if (params.status === 'connected') return connectedOutcome(service);
   if (params.status === 'cancelled') return { ok: false, message: 'Connection cancelled.' };
   const reason = typeof params.reason === 'string' ? params.reason : '';
